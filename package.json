@@ -1,0 +1,13 @@
+{
+  "name": "smart-parking",
+  "version": "2.0.0",
+  "description": "Sistem për menaxhimin e Smart Parking — arkitekturë shtresore (UBT, Dizajni i Sistemit të Softuerit)",
+  "main": "src/startup/server.js",
+  "scripts": {
+    "start": "node src/startup/server.js --demo",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.21.2" },
+  "license": "MIT"
+}
