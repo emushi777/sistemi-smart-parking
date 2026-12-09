@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101c1a">
+  <title>Smart Parking</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      color: #172321;
+      background: #f4f7f5;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    button { font: inherit; }
+
+    .layout { min-height: 100vh; display: grid; grid-template-columns: 248px 1fr; }
+    aside { padding: 28px 18px; color: #dce8e3; background: #101c1a; }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 0 10px 32px; }
+    .brand-mark {
+      display: grid; width: 40px; height: 40px; place-items: center;
+      border-radius: 12px; color: #10211c; background: #8ce0ae; font-size: 21px;
+    }
+    .brand strong { display: block; color: #fff; font-size: 16px; }
+    .brand span { color: #8eaaa0; font-size: 12px; }
+    .nav-label { padding: 0 12px; color: #789087; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
+    nav { display: grid; gap: 6px; margin-top: 12px; }
+    .nav-button {
+      display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px;
+      border: 0; border-radius: 9px; color: #a9beb6; background: transparent;
+      text-align: left; cursor: pointer;
+    }
+    .nav-button:hover, .nav-button.active { color: #f4fff8; background: #20332d; }
+    .nav-button.active { box-shadow: inset 3px 0 #8ce0ae; }
+    .nav-icon { width: 20px; text-align: center; }
+    main { min-width: 0; padding: 36px clamp(22px, 5vw, 72px); }
+    header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
+    h1 { margin: 0; font-size: clamp(25px, 3vw, 34px); letter-spacing: -1px; }
+    .subtitle { margin: 8px 0 0; color: #71817b; font-size: 14px; }
+    .status { padding: 8px 12px; border: 1px solid #d5e5db; border-radius: 999px; color: #39734d; background: #eaf5ee; font-size: 12px; white-space: nowrap; }
+    .status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #5da977; vertical-align: 1px; }
+    .notice { display: flex; gap: 12px; padding: 16px 18px; border: 1px solid #d9e8dc; border-radius: 12px; color: #476253; background: #edf6ef; font-size: 13px; line-height: 1.6; }
+    .notice strong { color: #264634; }
+    .notice-icon { font-size: 17px; }
+    .section { margin-top: 28px; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 14px; }
+    h2 { margin: 0; font-size: 17px; }
+    .section-heading p { margin: 5px 0 0; color: #819089; font-size: 13px; }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .card { padding: 20px; border: 1px solid #e4eae6; border-radius: 13px; background: #fff; }
+    .card-label { color: #71817b; font-size: 13px; }
+    .card-value { margin-top: 12px; font-size: 27px; font-weight: 650; }
+    .card-hint { margin-top: 6px; color: #98a49e; font-size: 12px; }
+    .modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .module-card { padding: 22px; border: 1px solid #e4eae6; border-radius: 13px; background: #fff; }
+    .module-title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; }
+    .module-icon { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 10px; background: #eef5f0; }
+    .module-card p { margin: 13px 0 0; color: #71817b; font-size: 13px; line-height: 1.6; }
+    .empty-state { margin-top: 14px; padding: 44px 20px; border: 1px dashed #d8e1db; border-radius: 12px; color: #77877f; background: #fff; text-align: center; font-size: 13px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .tag { display: inline-block; margin-top: 16px; padding: 5px 9px; border-radius: 6px; color: #63736b; background: #f1f4f2; font-size: 11px; }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { padding: 14px 16px; }
+      .brand { padding: 0 4px 14px; }
+      .nav-label { display: none; }
+      nav { display: flex; margin-top: 0; overflow-x: auto; }
+      .nav-button { width: auto; min-width: max-content; }
+      main { padding: 26px 18px; }
+      .cards { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      header { flex-direction: column; }
+      .modules { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">⌖</div>
+        <div><strong>Smart Parking</strong><span>Menaxhimi i parkingut</span></div>
+      </div>
+      <div class="nav-label">MENYJA</div>
+      <nav aria-label="Navigimi kryesor">
+        <button class="nav-button active" type="button" data-view="dashboard"><span class="nav-icon">▦</span>Pasqyra</button>
+        <button class="nav-button" type="button" data-view="reservations"><span class="nav-icon">▣</span>Rezervimet</button>
+        <button class="nav-button" type="button" data-view="payments"><span class="nav-icon">◇</span>Pagesat</button>
+      </nav>
+    </aside>
+
+    <main>
+      <header>
+        <div>
+          <h1 id="page-title">Pasqyra</h1>
+          <p class="subtitle">Përmbledhje e sistemit Smart Parking</p>
+        </div>
+        <div class="status">Ndërfaqja u nis</div>
+      </header>
+
+      <div class="notice">
+        <span class="notice-icon" aria-hidden="true">ⓘ</span>
+        <div><strong>Modaliteti i ndërfaqes.</strong> Kjo faqe hapet pa modulet e rezervimeve dhe pagesave. Të dhënat dhe veprimet do të funksionojnë pasi të lidhet API-ja.</div>
+      </div>
+
+      <section class="view active" id="dashboard" aria-labelledby="page-title">
+        <div class="section">
+          <div class="section-heading">
+            <div><h2>Gjendja e moduleve</h2><p>Përgatitur për punën e anëtarëve B dhe C</p></div>
+          </div>
+          <div class="cards">
+            <article class="card"><div class="card-label">Rezervimet</div><div class="card-value">—</div><div class="card-hint">Moduli nuk është lidhur</div></article>
+            <article class="card"><div class="card-label">Sesione parkimi</div><div class="card-value">—</div><div class="card-hint">Moduli nuk është lidhur</div></article>
+            <article class="card"><div class="card-label">Pagesat</div><div class="card-value">—</div><div class="card-hint">Moduli nuk është lidhur</div></article>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-heading"><div><h2>Modulet</h2><p>Zgjidh një modul nga menyja për ta parë.</p></div></div>
+          <div class="modules">
+            <article class="module-card"><div class="module-title"><span class="module-icon">▣</span>Rezervimet &amp; Sesionet</div><p>Ndërfaqja për rezervimet dhe sesionet e parkimit. Lidhja me funksionet e modulit B bëhet më vonë.</p><span class="tag">Në përgatitje</span></article>
+            <article class="module-card"><div class="module-title"><span class="module-icon">◇</span>Tarifat &amp; Pagesat</div><p>Ndërfaqja për tarifat dhe pagesat. Lidhja me funksionet e modulit C bëhet më vonë.</p><span class="tag">Në përgatitje</span></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="reservations" aria-labelledby="page-title">
+        <div class="section">
+          <div class="section-heading"><div><h2>Rezervimet &amp; Sesionet</h2><p>Moduli B</p></div></div>
+          <div class="empty-state">Këtu do të shfaqen rezervimet dhe sesionet pasi të lidhet API-ja e modulit B.</div>
+        </div>
+      </section>
+
+      <section class="view" id="payments" aria-labelledby="page-title">
+        <div class="section">
+          <div class="section-heading"><div><h2>Tarifat &amp; Pagesat</h2><p>Moduli C</p></div></div>
+          <div class="empty-state">Këtu do të shfaqen tarifat dhe pagesat pasi të lidhet API-ja e modulit C.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const buttons = document.querySelectorAll('.nav-button');
+    const views = document.querySelectorAll('.view');
+    const title = document.getElementById('page-title');
+
+    buttons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const viewId = button.dataset.view;
+        buttons.forEach((item) => item.classList.toggle('active', item === button));
+        views.forEach((view) => view.classList.toggle('active', view.id === viewId));
+        title.textContent = button.textContent.trim();
+      });
+    });
+  </script>
+</body>
+</html>

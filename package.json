@@ -4,7 +4,8 @@
   "description": "Sistem për menaxhimin e Smart Parking — arkitekturë shtresore (UBT, Dizajni i Sistemit të Softuerit)",
   "main": "src/startup/server.js",
   "scripts": {
-    "start": "node src/startup/server.js --demo",
+    "start": "node src/startup/web-server.js",
+    "start:api": "node src/startup/server.js --demo",
     "test": "node --test test/*.test.js"
   },
   "engines": { "node": ">=18" },

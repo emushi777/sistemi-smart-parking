@@ -1,0 +1,46 @@
+'use strict';
+const express = require('express');
+const config = require('./config');
+const { konfiguro, sigurojAdministratorin } = require('./Konfiguruesi');
+
+const { autentifiko, autentifikoSensorin } = require('../presentation/middleware/autentifikimi');
+const { trajtoGabimet } = require('../presentation/middleware/gabimet');
+const AuthController = require('../presentation/autentifikimi/AuthController');
+const authRoutes = require('../presentation/autentifikimi/authRoutes');
+const VendetController = require('../presentation/vendet/VendetController');
+const vendetRoutes = require('../presentation/vendet/vendetRoutes');
+const RezervimetController = require('../presentation/rezervimet/RezervimetController');
+const { rezervimetRoutes, sesionetRoutes } = require('../presentation/rezervimet/rezervimetRoutes');
+const PagesatController = require('../presentation/pagesat/PagesatController');
+const pagesatRoutes = require('../presentation/pagesat/pagesatRoutes');
+
+function krijoAplikacionin(opsionet = {}) {
+  const sherbimet = konfiguro({
+    skedariIDhenave: config.skedariIDhenave,
+    sekretiToken: config.sekretiToken,
+    kohezgjatjaTokenMinuta: config.kohezgjatjaTokenMinuta,
+    opsionetRezervimeve: config.rezervimet,
+    ...opsionet,
+  });
+  sigurojAdministratorin(sherbimet.authService, config.administratori);
+
+  const kerkoKycjen = autentifiko(sherbimet.authService);
+  const kerkoSensorin = autentifikoSensorin(config.celesatESensoreve);
+  const rezervimetCtrl = new RezervimetController(sherbimet.rezervimetService);
+
+  const app = express();
+  app.use(express.json());
+  app.get('/api/shendeti', (req, res) => res.json({ statusi: 'ok' }));
+  app.use('/api/auth', authRoutes(new AuthController(sherbimet.authService), kerkoKycjen));
+  app.use('/api/vendet', vendetRoutes(new VendetController(sherbimet.vendetService), kerkoKycjen, kerkoSensorin));
+  app.use('/api/rezervimet', rezervimetRoutes(rezervimetCtrl, kerkoKycjen));
+  app.use('/api/sesionet', sesionetRoutes(rezervimetCtrl, kerkoKycjen));
+  app.use('/api/pagesat', pagesatRoutes(new PagesatController(sherbimet.pagesatService), kerkoKycjen));
+  app.use((req, res) => res.status(404).json({ gabim: 'Rruga nuk ekziston' }));
+  app.use(trajtoGabimet);
+
+  app.locals.sherbimet = sherbimet;
+  return app;
+}
+
+module.exports = { krijoAplikacionin };

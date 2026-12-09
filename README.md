@@ -29,8 +29,11 @@ Kërkohet Node.js 18 ose më i ri.
 ```bash
 npm install
 npm test      # 27 teste: tre modulet, autentifikimi, rregulli i shtresave, rrjedha e plotë HTTP
-npm start     # API në http://localhost:3000/api me të dhëna demonstruese
+npm start     # Ndërfaqja web në http://localhost:3000
+npm run start:api  # API në http://localhost:3000/api me të dhëna demonstruese
 ```
+
+Ndërfaqja web është për momentin vetëm pamje vizuale; rezervimet dhe pagesat nuk ruhen derisa të lidhen me API-në. API-ja kërkon që modulet përkatëse të jenë të pranishme.
 
 Llogaritë demonstruese:
 
