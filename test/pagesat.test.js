@@ -1,0 +1,81 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { sistemIRi, shoferMeAutomjet } = require('./ndihmese');
+const { TarifaOrare, TarifaDitore, TarifaMujore, zgjidhStrategjine } = require('../src/business/pagesat/StrategjiteTarifes');
+const { ProcesoriPagesesFactory, ProcesoriKartele, ProcesoriCash } = require('../src/business/pagesat/ProcesoriPagesesFactory');
+
+const TARIFA = { cmimiPerOre: 1, cmimiDitor: 8, cmimiMujor: 120 };
+
+/** Shoferi rezervon, mbërrin në `hyrja` dhe largohet në `dalja`; kthen { shoferi, sesioniId }. */
+function qendrim(s, hyrja, dalja) {
+  const shoferi = shoferMeAutomjet(s);
+  const r = s.rezervimetService.krijoRezervimin(shoferi, {
+    dataRezervimit: '2026-12-07', oraFillimit: '09:00', oraMbarimit: '12:00', zonaId: s.demo.zonat[0].id,
+  });
+  const sensoriId = s.vendetService.merrVendin(r.vendiId).sensoriId;
+  s.ora.vendos(hyrja); s.vendetService.regjistroLeximin(sensoriId, true);
+  s.ora.vendos(dalja); s.vendetService.regjistroLeximin(sensoriId, false);
+  return { shoferi, sesioniId: s.rezervimetService.merrRezervimin(shoferi, r.id).sesioniId };
+}
+
+test('Pagesat: Strategy — orare (me kufi ditor), ditore (me kufi mujor), mujore', () => {
+  assert.strictEqual(new TarifaOrare(TARIFA).llogarit(95).shuma, 2);
+  assert.strictEqual(new TarifaOrare(TARIFA).llogarit(20 * 60).shuma, 8);
+  assert.strictEqual(new TarifaDitore(TARIFA).llogarit(3 * 1440).shuma, 24);
+  assert.strictEqual(new TarifaDitore(TARIFA).llogarit(29 * 1440).shuma, 120);
+  assert.strictEqual(new TarifaMujore(TARIFA).llogarit(45 * 1440).shuma, 240);
+  assert.ok(zgjidhStrategjine(60, TARIFA) instanceof TarifaOrare);
+  assert.ok(zgjidhStrategjine(2 * 1440, TARIFA) instanceof TarifaDitore);
+  assert.ok(zgjidhStrategjine(31 * 1440, TARIFA) instanceof TarifaMujore);
+});
+
+test('Pagesat: Factory — krijon procesorin sipas metodës', () => {
+  assert.ok(ProcesoriPagesesFactory.krijo('KARTELE') instanceof ProcesoriKartele);
+  assert.ok(ProcesoriPagesesFactory.krijo('CASH') instanceof ProcesoriCash);
+  assert.throws(() => ProcesoriPagesesFactory.krijo('BITCOIN'), /panjohur/);
+});
+
+test('Pagesat: qëndrim 1h35 = 2 €, pagesa me kartelë e shënon sesionin të paguar', () => {
+  const s = sistemIRi();
+  const { shoferi, sesioniId } = qendrim(s, '2026-12-07T09:05:00', '2026-12-07T10:40:00');
+  assert.strictEqual(s.pagesatService.llogaritShumen(shoferi, sesioniId).shuma, 2);
+  const p = s.pagesatService.paguaj(shoferi, sesioniId, 'KARTELE', { katerShifratEFundit: '4242' });
+  assert.strictEqual(p.statusi, 'E_KRYER');
+  const sesioni = s.rezervimetService.merrSesionin(shoferi, sesioniId);
+  assert.deepStrictEqual([sesioni.gjendja, sesioni.shumaTotale], ['I_PAGUAR', 2]);
+  assert.throws(() => s.pagesatService.paguaj(shoferi, sesioniId, 'KARTELE', { katerShifratEFundit: '4242' }), /nuk pret pagesë|gjendja/);
+});
+
+test('Pagesat: kartela e refuzuar → E_DESHTUAR; riprovimi cash përdor të njëjtën pagesë (0..1 për sesion)', () => {
+  const s = sistemIRi();
+  const { shoferi, sesioniId } = qendrim(s, '2026-12-07T09:00:00', '2026-12-07T11:00:00');
+  const deshtuar = s.pagesatService.paguaj(shoferi, sesioniId, 'KARTELE', { katerShifratEFundit: '0000' });
+  assert.strictEqual(deshtuar.statusi, 'E_DESHTUAR');
+  assert.strictEqual(s.rezervimetService.merrSesionin(shoferi, sesioniId).gjendja, 'PERFUNDUAR');
+  const kryer = s.pagesatService.paguaj(shoferi, sesioniId, 'CASH', { shumaEDhene: 5 });
+  assert.strictEqual(kryer.statusi, 'E_KRYER');
+  assert.strictEqual(kryer.id, deshtuar.id);
+  assert.strictEqual(s.pagesatService.listoPagesat().length, 1);
+});
+
+test('Pagesat: të dhëna të gabuara të metodës nuk e bllokojnë pagesën; sesioni aktiv s\'paguhet', () => {
+  const s = sistemIRi();
+  const { shoferi, sesioniId } = qendrim(s, '2026-12-07T09:00:00', '2026-12-07T09:30:00');
+  assert.throws(() => s.pagesatService.paguaj(shoferi, sesioniId, 'MOBILE', {}), /telefonit/);
+  assert.strictEqual(s.pagesatService.paguaj(shoferi, sesioniId, 'MOBILE', { telefoni: '+38344123456' }).statusi, 'E_KRYER');
+
+  const vendi = s.vendetService.gjejVendTeLire({});
+  s.vendetService.regjistroLeximin(vendi.sensoriId, true);
+  const aktiv = s.rezervimetService.listoSesionet(s.operator).find((x) => x.gjendja === 'AKTIV');
+  assert.throws(() => s.pagesatService.llogaritShumen(s.operator, aktiv.id), /AKTIV/);
+});
+
+test('Pagesat: shoferi tjetër nuk mund të paguajë/shohë sesionin; rimbursimi', () => {
+  const s = sistemIRi();
+  const { shoferi, sesioniId } = qendrim(s, '2026-12-07T09:00:00', '2026-12-07T10:00:00');
+  assert.throws(() => s.pagesatService.llogaritShumen(shoferMeAutomjet(s), sesioniId), /qasje/);
+  const p = s.pagesatService.paguaj(shoferi, sesioniId, 'CASH', { shumaEDhene: 1 });
+  assert.strictEqual(s.pagesatService.rimburso(p.id).statusi, 'E_RIMBURSUAR');
+  assert.throws(() => s.pagesatService.vendosTarifen(s.demo.parkingu.id, { emertimi: 'X', cmimiPerOre: 10, cmimiDitor: 5, cmimiMujor: 100 }), /≤/);
+});
