@@ -1,4 +1,3 @@
-// Smart Parking - faqja web
 // kycja, harta e parkingut, rezervimet, pagesat dhe statistikat
 
 const API = '/api';
@@ -11,7 +10,7 @@ let zonat = [];
 let sesioniPerPagese = null; // id e qendrimit qe po paguhet
 let statusetEVjetra = {};    // per animacionin kur hyn makina
 
-// ================== funksione ndihmese ==================
+// funksione ndihmese 
 
 function merr(id) {
   return document.getElementById(id);
@@ -96,7 +95,7 @@ async function thirr(metoda, url, te_dhenat, headers) {
   return rezultati;
 }
 
-// ================== kycja ==================
+//kycja 
 
 let regjistrim = false;
 
@@ -144,7 +143,7 @@ function dil() {
 
 merr('dil').onclick = dil;
 
-// ================== faqja pas kycjes ==================
+//home
 
 function shfaqFaqen() {
   const kycur = token !== null;
@@ -211,7 +210,7 @@ document.querySelectorAll('[data-shko]').forEach(function (b) {
   b.onclick = function () { hapFaqen(b.dataset.shko); };
 });
 
-// ================== harta e parkingut ==================
+// harta e parkingut 
 
 const ngjyratEMakinave = ['#c9ced6', '#2f6fd6', '#c23b32', '#f4f4f2', '#3b3f46', '#2e8a57'];
 
@@ -305,7 +304,7 @@ async function klikoVendin(vendiId) {
   }
 }
 
-// ================== rezervimet ==================
+//rezervimet 
 
 function mbushFormenERezervimit() {
   const forma = merr('forma-rezervimit');
@@ -396,7 +395,7 @@ function shfaqRezervimet(rezervimet, listaId, sa) {
   });
 }
 
-// ================== qendrimet dhe pagesat ==================
+// qendrimet dhe pagesat
 
 function shfaqSesionet(sesionet, listaId, sa) {
   const lista = merr(listaId);
@@ -526,7 +525,7 @@ function shfaqPagesat(pagesat) {
   });
 }
 
-// ================== kartat e pasqyres ==================
+//kartat e pasqyres 
 
 function shfaqKartat(rezervimet, sesionet, pagesat) {
   let lira = 0, gjithsej = 0, jashte = 0;
@@ -566,7 +565,7 @@ function shfaqKartat(rezervimet, sesionet, pagesat) {
   merr('nr-per-pagese').classList.toggle('fshehur', paPaguar === 0);
 }
 
-// ================== statistikat (vetem stafi) ==================
+//  statistikat (vetem stafi) 
 
 function rreshtGrafiku(emri, pjeset, totali, vlera) {
   let shiriti = '';
@@ -661,7 +660,7 @@ function shfaqStatistikat(rezervimet, sesionet, pagesat) {
   merr('koha-pasqyres').textContent = 'Përditësuar në ' + new Date().toLocaleTimeString('sq-AL') + '. Rifreskohet vetë çdo 5 sekonda.';
 }
 
-// ================== rifreskimi ==================
+//  rifreskimi 
 
 let dukeRifreskuar = false;
 
