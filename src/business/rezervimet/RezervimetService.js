@@ -10,6 +10,7 @@ const PARAZGJEDHJET = {
   minutaTolerance: 15,   // sa minuta pritet shoferi para se rezervimi te skadoje
   maksOre: 12,           // sa ore mund te zgjase nje rezervim
   maksDitePerpara: 7,    // sa dite perpara mund te rezervohet
+  maksMinutaVonese: 120, // sa mund te vonohet shoferi kur ka kolona (2 ore)
 };
 
 // operatori dhe admini i shohin te gjitha rezervimet
@@ -118,15 +119,46 @@ class RezervimetService {
     return this.repo.gjejRezervimet(f);
   }
 
-  // rezervimet ku shoferi nuk erdhi brenda tolerances (15 minuta) skadojne dhe vendi lirohet
+  // shoferi njofton se do te vonohet (p.sh. kolona ne Prishtine), me se shumti 2 ore
+  // mund ta ndryshoje vonesen sa here te doje, derisa rezervimi nuk ka skaduar
+  njoftoVonesen(perdoruesi, id, minuta) {
+    const r = this.ngarkoRezervimin(id);
+    if (perdoruesi.id !== r.perdoruesiId) {
+      throw new GabimAutorizimi('Vetëm shoferi i rezervimit mund ta njoftojë vonesën');
+    }
+
+    const maks = this.opsionet.maksMinutaVonese;
+    if (!Number.isInteger(minuta) || minuta < 0 || minuta > maks) {
+      throw new GabimValidimi('Vonesa duhet të jetë nga 0 deri në ' + maks + ' minuta');
+    }
+    if (this.kaSkaduar(r)) {
+      throw new GabimGjendjeje('Rezervimi ka skaduar, vonesa nuk mund të ndryshohet');
+    }
+    // nuk ka kuptim te vish pasi te mbaroje rezervimi
+    const mberritja = r.fillimi().getTime() + minuta * 60000;
+    if (mberritja >= r.mbarimi().getTime()) {
+      throw new GabimValidimi('Me këtë vonesë do të arrish pasi të mbarojë rezervimi (' + r.oraMbarimit + ')');
+    }
+
+    r.vendosVonesen(minuta);
+    return this.repo.perditesoRezervimin(r.id, r.neRreshte());
+  }
+
+  // rezervimi skadon kur kalojne 15 minuta tolerance + vonesa qe ka njoftuar shoferi
+  kaSkaduar(r) {
+    const minutat = this.opsionet.minutaTolerance + r.minutaVonese;
+    const kufiri = r.fillimi().getTime() + minutat * 60000;
+    return this.now().getTime() > kufiri;
+  }
+
+  // rezervimet ku shoferi nuk erdhi ne kohe skadojne dhe vendi lirohet
   skadoMosparaqitjet() {
-    const kufiri = this.now().getTime() - this.opsionet.minutaTolerance * 60000;
     const teSkaduara = [];
     const aktivet = this.repo.gjejRezervimet({ statusi: StatusiRezervimit.AKTIV });
 
     for (const rreshti of aktivet) {
       const r = Rezervimi.ngaRreshti(rreshti);
-      if (r.fillimi().getTime() < kufiri) {
+      if (this.kaSkaduar(r)) {
         r.skado();
         this.vendetService.liroVendin(r.vendiId);
         teSkaduara.push(this.repo.perditesoRezervimin(r.id, r.neRreshte()));
@@ -134,7 +166,6 @@ class RezervimetService {
     }
     return teSkaduara;
   }
-
 
   // rezervimi aktiv i vendit qe sesioni i ri te lidhet me te
   rezervimiAktivIVendit(vendiId) {

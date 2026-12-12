@@ -3,6 +3,7 @@
 // AKTIV -> NE PERDORIM -> PERFUNDUAR 
 // AKTIV -> ANULUAR 
 // AKTIV -> SKADUAR 
+// Kur ka kolona, shoferi mund te njoftoje se vonohet (minutaVonese), qe rezervimi te mos skadoje
 const { GabimGjendjeje, GabimValidimi } = require('../shared/gabimet');
 
 const StatusiRezervimit = Object.freeze({
@@ -13,7 +14,7 @@ const StatusiRezervimit = Object.freeze({
   SKADUAR: 'SKADUAR',
 });
 
-// e kthen daten "2026-12-08" dhe oren "09:30" ne Date
+
 function neDate(data, ora) {
   const dataOk = /^\d{4}-\d{2}-\d{2}$/.test(data || '');
   const oraOk = /^([01]\d|2[0-3]):[0-5]\d$/.test(ora || '');
@@ -38,6 +39,7 @@ class Rezervimi {
     this.statusi = t.statusi || StatusiRezervimit.AKTIV;
     this.sesioniId = t.sesioniId || null;
     this.arsyejaAnulimit = t.arsyejaAnulimit || null;
+    this.minutaVonese = t.minutaVonese || 0;
   }
 
   // krijon rezervimin nga rreshti i databazes
@@ -58,6 +60,7 @@ class Rezervimi {
       statusi: this.statusi,
       sesioniId: this.sesioniId,
       arsyejaAnulimit: this.arsyejaAnulimit,
+      minutaVonese: this.minutaVonese,
     };
   }
 
@@ -95,6 +98,12 @@ class Rezervimi {
     this.kontrolloGjendjen(StatusiRezervimit.AKTIV, 'anulohet');
     this.statusi = StatusiRezervimit.ANULUAR;
     this.arsyejaAnulimit = arsyeja || 'Anuluar nga përdoruesi';
+  }
+
+  // shoferi njofton se vonohet (p.sh. ka kolona), vlera e re zevendeson te vjetren
+  vendosVonesen(minuta) {
+    this.kontrolloGjendjen(StatusiRezervimit.AKTIV, 'ndryshojë vonesën');
+    this.minutaVonese = minuta;
   }
 
   // shoferi nuk erdhi ne kohe
