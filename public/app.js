@@ -360,10 +360,26 @@ merr('forma-rezervimit').onsubmit = async function (e) {
   }
 };
 
+// lista me minutat e vonese (max 2 ore), e zgjedhur vonesa qe ka tash
+function zgjedhjaEVonese(r) {
+  const minutat = [0, 15, 30, 45, 60, 90, 120];
+  let html = '<select class="vonesa" data-vonesa="' + r.id + '" aria-label="Sa do të vonohesh">';
+  for (const m of minutat) {
+    const teksti = m === 0 ? 'Pa vonesë' : 'Vonohem ' + m + ' min';
+    const zgjedhur = (r.minutaVonese || 0) === m ? ' selected' : '';
+    html += '<option value="' + m + '"' + zgjedhur + '>' + teksti + '</option>';
+  }
+  html += '</select>';
+  return html;
+}
+
 // lista e rezervimeve (sa = sa me i shfaq, per pasqyren vetem 4)
 function shfaqRezervimet(rezervimet, listaId, sa) {
   const lista = merr(listaId);
   const teFundit = rezervimet.slice().reverse().slice(0, sa || 1000);
+
+  // mos e rishkruaj listen derisa shoferi po zgjedh vonesen (rifresko() thirret cdo 5 sekonda)
+  if (lista.contains(document.activeElement) && document.activeElement.matches('select.vonesa')) return;
 
   if (teFundit.length === 0) {
     lista.innerHTML = '<li class="bosh">' + (eshteStaf() ? 'Asnjë rezervim ende.' : 'Nuk ke rezervime. Rezervo një vend te "Rezervimet".') + '</li>';
@@ -374,13 +390,33 @@ function shfaqRezervimet(rezervimet, listaId, sa) {
   for (const r of teFundit) {
     html += '<li><span class="kryesor">Vendi ' + pastro(emriVendit(r.vendiId)) + ' ' + tekstiGjendjes(r.statusi) + '</span>';
     html += '<div class="veprimet">';
+    if (r.statusi === 'AKTIV' && !eshteStaf()) {
+      html += zgjedhjaEVonese(r);
+    }
     if (r.statusi === 'AKTIV') {
       html += '<button type="button" class="buton rrezik vogel" data-anulo="' + r.id + '">Anulo</button>';
     }
     html += '</div>';
-    html += '<span class="dyte">' + r.dataRezervimit + ', ' + r.oraFillimit + '–' + r.oraMbarimit + '</span></li>';
+    let koha = r.dataRezervimit + ', ' + r.oraFillimit + '–' + r.oraMbarimit;
+    if (r.minutaVonese > 0) koha += ' · vonohet ' + r.minutaVonese + ' min';
+    html += '<span class="dyte">' + koha + '</span></li>';
   }
   lista.innerHTML = html;
+
+  // shoferi zgjedh sa do te vonohet (kur ka kolona)
+  lista.querySelectorAll('[data-vonesa]').forEach(function (zgjedhja) {
+    zgjedhja.onchange = async function () {
+      zgjedhja.blur(); // qe lista te rifreskohet pas zgjedhjes
+      try {
+        await thirr('POST', '/rezervimet/' + zgjedhja.dataset.vonesa + '/vonesa', { minuta: Number(zgjedhja.value) });
+        mesazh(zgjedhja.value === '0' ? 'Vonesa u hoq.' : 'U njoftua vonesa: ' + zgjedhja.value + ' minuta.');
+        rifresko();
+      } catch (err) {
+        mesazh(err.message, true);
+        rifresko();
+      }
+    };
+  });
 
   lista.querySelectorAll('[data-anulo]').forEach(function (b) {
     b.onclick = async function () {
