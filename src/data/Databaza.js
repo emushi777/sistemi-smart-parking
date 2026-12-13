@@ -54,6 +54,12 @@ class Databaza {
     this._ruaj();
     return { ...ri };
   }
+    // fshin nje rresht 
+  fshi(tabela, id) {
+    const uFshi = this.tabela(tabela).delete(Number(id));
+    if (uFshi) this._ruaj();
+    return uFshi;
+  }
 
   gjejSipasId(tabela, id) {
     const r = this.tabela(tabela).get(Number(id));
