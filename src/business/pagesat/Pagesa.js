@@ -1,28 +1,24 @@
 'use strict';
+// pagesa nis me NE_PRITJE, nese kryhet me sukses kryej()──▶ E_KRYER 
+// rimburso()──▶ E_RIMBURSUAR       
+// deshtoi()──▶ E_DESHTUAR
+// pagesa e deshtuar mund te provohet prap me riprovo()──▶ NE_PRITJE
+
 const { GabimGjendjeje } = require('../shared/gabimet');
 
 const StatusiPageses = Object.freeze({
-  NE_PRITJE: 'NE_PRITJE',
-  E_KRYER: 'E_KRYER',
-  E_DESHTUAR: 'E_DESHTUAR',
-  E_RIMBURSUAR: 'E_RIMBURSUAR',
+  NE_PRITJE: 'NE_PRITJE', E_KRYER: 'E_KRYER', E_DESHTUAR: 'E_DESHTUAR', E_RIMBURSUAR: 'E_RIMBURSUAR',
 });
 
 class Pagesa {
   constructor(te_dhenat) {
     Object.assign(this, {
-      id: undefined,
-      sesioniId: undefined,
-      shuma: 0,
-      metoda: undefined,
-      dataPageses: null,
-      statusi: StatusiPageses.NE_PRITJE,
-      referenca: null,
-      mesazhi: null,
+      id: undefined, sesioniId: undefined, shuma: 0, metoda: undefined,
+      dataPageses: null, statusi: StatusiPageses.NE_PRITJE, referenca: null, mesazhi: null,
     }, te_dhenat);
   }
 
-  static ngaRreshti(rreshti) { return rreshti ? new Pagesa(rreshti) : null; }
+  static ngaRreshti(r) { return r ? new Pagesa(r) : null; }
 
   neRreshte() { return { ...this }; }
 
