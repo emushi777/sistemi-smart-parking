@@ -42,7 +42,7 @@ test('Pagesat: qëndrim 1h35 = 2 €, pagesa me kartelë e shënon sesionin të 
   assert.strictEqual(s.pagesatService.llogaritShumen(shoferi, sesioniId).shuma, 2);
   const p = s.pagesatService.paguaj(shoferi, sesioniId, 'KARTELE', { katerShifratEFundit: '4242' });
   assert.strictEqual(p.statusi, 'E_KRYER');
-  const sesioni = s.rezervimetService.merrSesionin(shoferi, sesioniId);
+  const sesioni = s.sesionetService.merrSesionin(shoferi, sesioniId);
   assert.deepStrictEqual([sesioni.gjendja, sesioni.shumaTotale], ['I_PAGUAR', 2]);
   assert.throws(() => s.pagesatService.paguaj(shoferi, sesioniId, 'KARTELE', { katerShifratEFundit: '4242' }), /nuk pret pagesë|gjendja/);
 });
@@ -52,7 +52,7 @@ test('Pagesat: kartela e refuzuar → E_DESHTUAR; riprovimi cash përdor të nj�
   const { shoferi, sesioniId } = qendrim(s, '2026-12-07T09:00:00', '2026-12-07T11:00:00');
   const deshtuar = s.pagesatService.paguaj(shoferi, sesioniId, 'KARTELE', { katerShifratEFundit: '0000' });
   assert.strictEqual(deshtuar.statusi, 'E_DESHTUAR');
-  assert.strictEqual(s.rezervimetService.merrSesionin(shoferi, sesioniId).gjendja, 'PERFUNDUAR');
+  assert.strictEqual(s.sesionetService.merrSesionin(shoferi, sesioniId).gjendja, 'PERFUNDUAR');
   const kryer = s.pagesatService.paguaj(shoferi, sesioniId, 'CASH', { shumaEDhene: 5 });
   assert.strictEqual(kryer.statusi, 'E_KRYER');
   assert.strictEqual(kryer.id, deshtuar.id);
@@ -67,7 +67,7 @@ test('Pagesat: të dhëna të gabuara të metodës nuk e bllokojnë pagesën; se
 
   const vendi = s.vendetService.gjejVendTeLire({});
   s.vendetService.regjistroLeximin(vendi.sensoriId, true);
-  const aktiv = s.rezervimetService.listoSesionet(s.operator).find((x) => x.gjendja === 'AKTIV');
+  const aktiv = s.sesionetService.listoSesionet(s.operator).find((x) => x.gjendja === 'AKTIV');
   assert.throws(() => s.pagesatService.llogaritShumen(s.operator, aktiv.id), /AKTIV/);
 });
 
