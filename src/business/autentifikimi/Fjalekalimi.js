@@ -1,26 +1,25 @@
 'use strict';
+/**
+ * Shtresa e biznesit — AUTENTIFIKIMI
+ * Krijimi dhe verifikimi i hash-it të fjalëkalimit me scrypt (modul i brendshëm i Node.js).
+ * Fjalëkalimi nuk ruhet kurrë si tekst: ruhet "kripa:hash".
+ */
 const crypto = require('crypto');
 
-const GJATESIA_HASHIT = 64;
+const GJATESIA_HASH = 64;
 
-class Fjalekalimi {
-  static krijoHash(fjalekalimi) {
-    const kripa = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.scryptSync(fjalekalimi, kripa, GJATESIA_HASHIT).toString('hex');
-    return `scrypt$${kripa}$${hash}`;
-  }
-
-  static verifiko(fjalekalimi, hashRuajtur) {
-    if (typeof fjalekalimi !== 'string' || typeof hashRuajtur !== 'string') return false;
-    const [algoritmi, kripa, hashHex] = hashRuajtur.split('$');
-    if (algoritmi !== 'scrypt' || !kripa || !/^[a-f\d]+$/i.test(hashHex || '') || hashHex.length !== GJATESIA_HASHIT * 2) {
-      return false;
-    }
-
-    const pritur = Buffer.from(hashHex, 'hex');
-    const llogaritur = crypto.scryptSync(fjalekalimi, kripa, GJATESIA_HASHIT);
-    return crypto.timingSafeEqual(pritur, llogaritur);
-  }
+function krijoHash(fjalekalimi) {
+  const kripa = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(fjalekalimi, kripa, GJATESIA_HASH).toString('hex');
+  return `${kripa}:${hash}`;
 }
 
-module.exports = Fjalekalimi;
+function verifiko(fjalekalimi, ruajtur) {
+  const [kripa, hash] = String(ruajtur || '').split(':');
+  if (!kripa || !hash) return false;
+  const llogaritur = crypto.scryptSync(fjalekalimi, kripa, GJATESIA_HASH);
+  const pritur = Buffer.from(hash, 'hex');
+  return pritur.length === llogaritur.length && crypto.timingSafeEqual(pritur, llogaritur);
+}
+
+module.exports = { krijoHash, verifiko };
