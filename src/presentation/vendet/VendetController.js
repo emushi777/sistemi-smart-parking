@@ -1,16 +1,27 @@
 'use strict';
-//  vetem lexon te dhenat nga kerkesa dhe kthen pergjigjen.
+//  vetem lexon te dhenat nga kerkesa dhe kthen pergjigjen
 const { trajto } = require('../middleware/gabimet');
 
 class VendetController {
   constructor(vendetService) {
     this.service = vendetService;
 
-    // krijimi (vetem admini) - kthen 201 "u krijua"
+    //  parkingjet 
+
+    this.listoParkingjet = trajto(() => {
+      return this.service.listoParkingjet();
+    });
+
     this.krijoParkingun = trajto((req, res) => {
       const parkingu = this.service.krijoParkingun(req.body || {});
       res.status(201).json(parkingu);
     });
+
+    this.fshiParkingun = trajto((req) => {
+      return this.service.fshiParkingun(Number(req.params.id));
+    });
+
+    //  zonat dhe vendet 
 
     this.krijoZonen = trajto((req, res) => {
       const zona = this.service.krijoZonen(req.body || {});
@@ -22,7 +33,22 @@ class VendetController {
       res.status(201).json(vendi);
     });
 
-    // leximi i vendeve
+    this.ndryshoVendin = trajto((req) => {
+      return this.service.ndryshoVendin(Number(req.params.id), req.body || {});
+    });
+
+    this.fshiVendin = trajto((req) => {
+      return this.service.fshiVendin(Number(req.params.id));
+    });
+
+    // stafi e shenon vendin te zene ose te lire
+    this.vendosZenien = trajto((req) => {
+      const iZene = (req.body || {}).iZene;
+      return this.service.vendosZenien(Number(req.params.id), iZene);
+    });
+
+    //  leximi 
+
     this.listoVendet = trajto((req) => {
       return this.service.listoVendet(VendetController.filtri(req.query));
     });
@@ -31,11 +57,13 @@ class VendetController {
       return this.service.merrVendin(Number(req.params.id));
     });
 
-    this.disponueshmeria = trajto(() => {
-      return this.service.disponueshmeria();
+    this.disponueshmeria = trajto((req) => {
+      const parkinguId = req.query && req.query.parkinguId ? Number(req.query.parkinguId) : undefined;
+      return this.service.disponueshmeria(parkinguId);
     });
 
-    // sensoret
+    //  sensoret 
+
     this.regjistroLeximin = trajto((req) => {
       const iZene = (req.body || {}).iZene;
       return this.service.regjistroLeximin(Number(req.params.id), iZene);
