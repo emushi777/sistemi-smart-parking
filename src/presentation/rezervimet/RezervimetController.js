@@ -37,10 +37,20 @@ class RezervimetController {
       return this.service.anuloRezervimin(req.perdoruesi, Number(req.params.id), arsyeja);
     });
 
-    // shoferi njofton sa do te vonohet (kur ka kolona), p.sh. { "minuta": 30 }
+    // shoferi njofton sa do te vonohet 
     this.vonesa = trajto((req) => {
       const minuta = Number((req.body || {}).minuta);
       return this.service.njoftoVonesen(req.perdoruesi, Number(req.params.id), minuta);
+    });
+
+    // rezervimet e nje vendi kur e ka rezervuar dikush per paralajmerimin "mos u vono"
+    this.rezervimetEVendit = trajto((req) => {
+      return this.service.rezervimetEVendit(req.perdoruesi, Number(req.params.id));
+    });
+
+    // per stafin: te gjitha makinat
+    this.automjetet = trajto(() => {
+      return this.service.listoAutomjetet();
     });
 
     // operatori i skadon rezervimet ku shoferi nuk erdhi ne kohe

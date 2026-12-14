@@ -17,6 +17,9 @@ function rezervimetRoutes(kontrolluesi, kerkoKycjen) {
   // operatori ose admini i skadojne rezervimet e vonuara
   router.post('/skado', lejoRolet('OPERATOR', 'ADMIN'), kontrolluesi.skado);
 
+  router.get('/automjetet', lejoRolet('OPERATOR', 'ADMIN'), kontrolluesi.automjetet);
+  router.get('/vendi/:id', kontrolluesi.rezervimetEVendit);
+
   // leximi dhe anulimi (sherbimi kontrollon a eshte rezervimi yt)
   router.get('/', kontrolluesi.listo);
   router.get('/:id', kontrolluesi.merr);
