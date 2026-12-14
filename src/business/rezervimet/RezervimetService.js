@@ -2,6 +2,7 @@
 // Rregullat per automjetet dhe rezervimet e shofereve
 // Moduli Sesionet & Pagesat e perdor kete sherbim kur makina hyn dhe del
 const { Rezervimi, StatusiRezervimit, neDate } = require('./Rezervimi');
+const crypto = require('crypto');
 const NgjarjetBus = require('../shared/NgjarjetBus');
 const { Roli } = require('../autentifikimi/AuthService');
 const { GabimValidimi, GabimNukUGjet, GabimGjendjeje, GabimAutorizimi } = require('../shared/gabimet');
@@ -27,6 +28,9 @@ class RezervimetService {
 
     // kur prishet sensori i nje vendi te rezervuar, rezervimi kalon ne vend tjeter
     ngjarjetBus.abonohu(NgjarjetBus.NGJARJET.VENDI_JASHTE_FUNKSIONIT, (e) => this.kurVendiDelJashteFunksionit(e));
+
+    // kur makina del nga nje vend qe ka rezervim me vone, vendi kthehet "i rezervuar"
+    ngjarjetBus.abonohu(NgjarjetBus.NGJARJET.VENDI_U_LIRUA, (e) => this.kurVendiLirohet(e));
   }
 
   // Automjeti
@@ -62,7 +66,6 @@ class RezervimetService {
 
   //Rezervimet 
 
-  // krijon rezervimin dhe e rezervon nje vend te lire te moduli Vendet
   krijoRezervimin(perdoruesi, te_dhenat) {
     this.merrAutomjetin(perdoruesi); // pa automjet nuk mund te rezervosh
 
@@ -79,11 +82,33 @@ class RezervimetService {
       }
     }
 
-    const vendi = this.vendetService.gjejVendTeLire({ zonaId: te_dhenat.zonaId, lloji: te_dhenat.llojiVendit });
-    if (!vendi) {
-      throw new GabimGjendjeje('Nuk ka vend të lirë që përputhet me kërkesën');
+    // shoferi mund ta zgjedhe vendin ne harte (vendiId), ose sistemi e gjen te parin te lire
+    // Nje vend i rezervuar mund te rezervohet prape per nje kohe tjeter nese kohet nuk perputhen
+    let vendi;
+    if (te_dhenat.vendiId) {
+      vendi = this.vendetService.merrVendin(te_dhenat.vendiId);
+      if (vendi.statusi === 'JASHTE_FUNKSIONIT') {
+        throw new GabimGjendjeje('Vendi ' + vendi.numri + ' është jashtë funksionit');
+      }
+      for (const rreshti of this.rezervimetEHapuraTeVendit(vendi.id)) {
+        const tjetri = Rezervimi.ngaRreshti(rreshti);
+        if (tjetri.mbivendoset(fillimi, mbarimi)) {
+          throw new GabimGjendjeje('Vendi ' + vendi.numri + ' është i rezervuar nga ' + tjetri.oraFillimit + ' deri ' + tjetri.oraMbarimit + ' (' + tjetri.dataRezervimit + ')');
+        }
+      }
+    } else {
+      vendi = this.vendetService.gjejVendTeLire({
+        parkinguId: te_dhenat.parkinguId,
+        zonaId: te_dhenat.zonaId,
+        lloji: te_dhenat.llojiVendit,
+      });
+      if (!vendi) {
+        throw new GabimGjendjeje('Nuk ka vend të lirë që përputhet me kërkesën');
+      }
     }
-    this.vendetService.rezervoVendin(vendi.id);
+    if (vendi.statusi === 'I_LIRE') {
+      this.vendetService.rezervoVendin(vendi.id);
+    }
 
     const rezervimi = new Rezervimi({
       perdoruesiId: perdoruesi.id,
@@ -91,6 +116,7 @@ class RezervimetService {
       dataRezervimit: te_dhenat.dataRezervimit,
       oraFillimit: te_dhenat.oraFillimit,
       oraMbarimit: te_dhenat.oraMbarimit,
+      kodi: this.kodiIRi(),
     });
     return this.repo.ruajRezervimin(rezervimi.neRreshte());
   }
@@ -100,8 +126,9 @@ class RezervimetService {
     const r = this.ngarkoRezervimin(id);
     this.lejoPronarinOseStafin(perdoruesi, r.perdoruesiId);
     r.anulo(arsyeja);
-    this.vendetService.liroVendin(r.vendiId);
-    return this.repo.perditesoRezervimin(r.id, r.neRreshte());
+    const rreshti = this.repo.perditesoRezervimin(r.id, r.neRreshte());
+    this.liroNeseSKaTjeter(r.vendiId);
+    return rreshti;
   }
 
   merrRezervimin(perdoruesi, id) {
@@ -119,8 +146,8 @@ class RezervimetService {
     return this.repo.gjejRezervimet(f);
   }
 
-  // shoferi njofton se do te vonohet (p.sh. kolona ne Prishtine), me se shumti 2 ore
-  // mund ta ndryshoje vonesen sa here te doje, derisa rezervimi nuk ka skaduar
+  // shoferi njofton se do te vonohet  me se shumti 2 ore
+  // mund ta ndryshoje vonesen sa here te doje derisa rezervimi nuk ka skaduar
   njoftoVonesen(perdoruesi, id, minuta) {
     const r = this.ngarkoRezervimin(id);
     if (perdoruesi.id !== r.perdoruesiId) {
@@ -134,7 +161,6 @@ class RezervimetService {
     if (this.kaSkaduar(r)) {
       throw new GabimGjendjeje('Rezervimi ka skaduar, vonesa nuk mund të ndryshohet');
     }
-    // nuk ka kuptim te vish pasi te mbaroje rezervimi
     const mberritja = r.fillimi().getTime() + minuta * 60000;
     if (mberritja >= r.mbarimi().getTime()) {
       throw new GabimValidimi('Me këtë vonesë do të arrish pasi të mbarojë rezervimi (' + r.oraMbarimit + ')');
@@ -160,8 +186,8 @@ class RezervimetService {
       const r = Rezervimi.ngaRreshti(rreshti);
       if (this.kaSkaduar(r)) {
         r.skado();
-        this.vendetService.liroVendin(r.vendiId);
         teSkaduara.push(this.repo.perditesoRezervimin(r.id, r.neRreshte()));
+        this.liroNeseSKaTjeter(r.vendiId);
       }
     }
     return teSkaduara;
@@ -170,6 +196,9 @@ class RezervimetService {
   // rezervimi aktiv i vendit qe sesioni i ri te lidhet me te
   rezervimiAktivIVendit(vendiId) {
     const lista = this.repo.gjejRezervimet({ vendiId: Number(vendiId), statusi: StatusiRezervimit.AKTIV });
+    lista.sort(function (a, b) {
+      return (a.dataRezervimit + a.oraFillimit).localeCompare(b.dataRezervimit + b.oraFillimit);
+    });
     return lista[0] || null;
   }
 
@@ -198,15 +227,58 @@ class RezervimetService {
     return this.repo.gjejAutomjetinEPerdoruesit(perdoruesiId);
   }
 
-  //Kur vendi del jashte funksionit (thirret nga NgjarjetBus)
+
+  rezervimetEVendit(perdoruesi, vendiId) {
+    const lista = this.rezervimetEHapuraTeVendit(Number(vendiId));
+    lista.sort(function (a, b) {
+      return (a.dataRezervimit + a.oraFillimit).localeCompare(b.dataRezervimit + b.oraFillimit);
+    });
+    return lista.map(function (r) {
+      const eshteImi = perdoruesi && r.perdoruesiId === perdoruesi.id;
+      return {
+        id: r.id,
+        dataRezervimit: r.dataRezervimit,
+        oraFillimit: r.oraFillimit,
+        oraMbarimit: r.oraMbarimit,
+        statusi: r.statusi,
+        eshteImi: eshteImi,
+      };
+    });
+  }
+
+  // gjen rezervimin aktiv me kodin e QR-se 
+  gjejRezerviminMeKod(kodi) {
+    if (!kodi) {
+      throw new GabimValidimi('Kodi i QR-së mungon');
+    }
+    const lista = this.repo.gjejRezervimet({ kodi: String(kodi).toUpperCase().trim(), statusi: StatusiRezervimit.AKTIV });
+    if (!lista[0]) {
+      throw new GabimNukUGjet('Ky kod nuk i takon asnjë rezervimi aktiv');
+    }
+    return lista[0];
+  }
+
+  //te gjitha makinat e regjistruara
+  listoAutomjetet() {
+    return this.repo.gjejAutomjetet();
+  }
+
+  // makina doli: nese vendi ka ende rezervim aktiv per me vone shenohet prape i rezervuar
+  kurVendiLirohet(ngjarja) {
+    if (this.rezervimetEHapuraTeVendit(ngjarja.vendiId).some(function (r) { return r.statusi === StatusiRezervimit.AKTIV; })) {
+      this.vendetService.rezervoVendin(ngjarja.vendiId);
+    }
+  }
+
+  //Kur vendi del jashte funksionit
 
   kurVendiDelJashteFunksionit(ngjarja) {
     const vendiId = ngjarja.vendiId;
     const lista = this.repo.gjejRezervimet({ vendiId: vendiId, statusi: StatusiRezervimit.AKTIV });
     const r = Rezervimi.ngaRreshti(lista[0] || null);
-    if (!r) return; // ky vend nuk kishte rezervim
+    if (!r) return; 
 
-    // provo nje vend te lire ne te njejten zone, pastaj kudo tjeter
+    // provo nje vend te lire ne te njejten zone pastaj kudo tjeter
     const vendiIPrishur = this.vendetService.merrVendin(vendiId);
     let vendiIRi = this.vendetService.gjejVendTeLire({ zonaId: vendiIPrishur.zonaId, lloji: vendiIPrishur.lloji });
     if (!vendiIRi) {
@@ -245,6 +317,29 @@ class RezervimetService {
     if (!eshteStaf(perdoruesi) && perdoruesi.id !== pronariId) {
       throw new GabimAutorizimi('Nuk keni qasje në këtë të dhënë');
     }
+  }
+
+  rezervimetEHapuraTeVendit(vendiId) {
+    return this.repo.gjejRezervimet({ vendiId: Number(vendiId) }).filter(function (r) {
+      return r.statusi === StatusiRezervimit.AKTIV || r.statusi === StatusiRezervimit.NE_PERDORIM;
+    });
+  }
+
+  // vendi lirohet vetem kur nuk ka me asnje rezervim aktiv dhe askush seshte brenda
+  liroNeseSKaTjeter(vendiId) {
+    const vendi = this.vendetService.merrVendin(vendiId);
+    if (vendi.statusi !== 'I_REZERVUAR') return;
+    if (this.rezervimetEHapuraTeVendit(vendiId).length === 0) {
+      this.vendetService.liroVendin(vendiId);
+    }
+  }
+
+  // kod i shkurter per QR 
+  kodiIRi() {
+    const shenjat = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let kodi = '';
+    for (const b of crypto.randomBytes(6)) kodi += shenjat[b % shenjat.length];
+    return kodi;
   }
 
   ngarkoRezervimin(id) {
