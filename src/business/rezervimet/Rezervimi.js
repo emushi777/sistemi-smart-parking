@@ -40,6 +40,7 @@ class Rezervimi {
     this.sesioniId = t.sesioniId || null;
     this.arsyejaAnulimit = t.arsyejaAnulimit || null;
     this.minutaVonese = t.minutaVonese || 0;
+    this.kodi = t.kodi || null;
   }
 
   // krijon rezervimin nga rreshti i databazes
@@ -61,6 +62,7 @@ class Rezervimi {
       sesioniId: this.sesioniId,
       arsyejaAnulimit: this.arsyejaAnulimit,
       minutaVonese: this.minutaVonese,
+      kodi: this.kodi,
     };
   }
 
