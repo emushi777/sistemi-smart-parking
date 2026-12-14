@@ -1,216 +1,4 @@
-// kycja, harta e parkingut, rezervimet, pagesat dhe statistikat
-
-const API = '/api';
-const CELESI_SENSORIT = 'sensor-demo-key'; // celesi i sensorit demo
-
-let token = null;
-let perdoruesi = null;
-let vendet = [];
-let zonat = [];
-let sesioniPerPagese = null; // id e qendrimit qe po paguhet
-let statusetEVjetra = {};    // per animacionin kur hyn makina
-
-// funksione ndihmese 
-
-function merr(id) {
-  return document.getElementById(id);
-}
-
-// e ruan tekstin qe te mos futet html i panjohur ne faqe
-function pastro(tekst) {
-  if (tekst === null || tekst === undefined) return '';
-  return String(tekst).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function eshteStaf() {
-  return perdoruesi && (perdoruesi.roli === 'OPERATOR' || perdoruesi.roli === 'ADMIN');
-}
-
-function ora(data) {
-  if (!data) return '';
-  return new Date(data).toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' });
-}
-
-function euro(shuma) {
-  return Math.round(shuma * 100) / 100 + ' €';
-}
-
-function dyShifra(n) {
-  return n < 10 ? '0' + n : '' + n;
-}
-
-function emriVendit(vendiId) {
-  for (const v of vendet) {
-    if (v.id === vendiId) return v.numri;
-  }
-  return '#' + vendiId;
-}
-
-function tekstiGjendjes(g) {
-  const tekstet = {
-    AKTIV: 'aktiv', NE_PERDORIM: 'në përdorim', PERFUNDUAR: 'përfunduar', ANULUAR: 'anuluar',
-    SKADUAR: 'skaduar', I_PAGUAR: 'paguar', E_KRYER: 'e kryer', E_DESHTUAR: 'dështoi',
-    E_RIMBURSUAR: 'rimbursuar', NE_PRITJE: 'në pritje',
-  };
-  return '<span class="gjendja ' + g + '">' + (tekstet[g] || g) + '</span>';
-}
-
-// mesazhi i vogel poshte ne faqe
-let kohaMesazhit;
-function mesazh(tekst, gabim) {
-  const div = merr('njoftimi');
-  div.textContent = tekst;
-  if (gabim) div.classList.add('gabim');
-  else div.classList.remove('gabim');
-  div.classList.add('shfaq');
-  clearTimeout(kohaMesazhit);
-  kohaMesazhit = setTimeout(function () { div.classList.remove('shfaq'); }, 3500);
-}
-
-// thirrja e API-se
-async function thirr(metoda, url, te_dhenat, headers) {
-  const opsionet = { method: metoda, headers: headers || {} };
-  if (token) opsionet.headers['Authorization'] = 'Bearer ' + token;
-  if (te_dhenat) {
-    opsionet.headers['Content-Type'] = 'application/json';
-    opsionet.body = JSON.stringify(te_dhenat);
-  }
-
-  const pergjigja = await fetch(API + url, opsionet);
-  let rezultati = {};
-  try {
-    rezultati = await pergjigja.json();
-  } catch (e) {
-    rezultati = {};
-  }
-
-  if (pergjigja.status === 401 && token && !url.startsWith('/auth')) {
-    dil();
-    throw new Error('Sesioni skadoi, kyçu përsëri.');
-  }
-  // 402 = pagesa deshtoi, ate e trajtojme vete
-  if (!pergjigja.ok && pergjigja.status !== 402) {
-    throw new Error(rezultati.gabim || 'Gabim ' + pergjigja.status);
-  }
-  return rezultati;
-}
-
-//kycja 
-
-let regjistrim = false;
-
-merr('nderro-formen').onclick = function () {
-  regjistrim = !regjistrim;
-  merr('fushat-regjistrimit').classList.toggle('fshehur', !regjistrim);
-  merr('titulli-formes').textContent = regjistrim ? 'Krijo llogari' : 'Kyçu';
-  merr('butoni-kycjes').textContent = regjistrim ? 'Krijo llogarinë' : 'Kyçu';
-  merr('nderro-formen').textContent = regjistrim ? 'Ke llogari? Kyçu' : "S'ke llogari? Regjistrohu";
-};
-
-merr('forma-kycjes').onsubmit = async function (e) {
-  e.preventDefault();
-  const forma = e.target;
-  try {
-    if (regjistrim) {
-      await thirr('POST', '/auth/regjistrohu', {
-        emri: forma.emri.value, mbiemri: forma.mbiemri.value,
-        email: forma.email.value, fjalekalimi: forma.fjalekalimi.value,
-      });
-    }
-    await kycu(forma.email.value, forma.fjalekalimi.value);
-  } catch (err) {
-    mesazh(err.message, true);
-  }
-};
-
-async function kycu(email, fjalekalimi) {
-  const r = await thirr('POST', '/auth/kycu', { email: email, fjalekalimi: fjalekalimi });
-  token = r.token;
-  perdoruesi = r.perdoruesi;
-  sessionStorage.setItem('token', token);
-  sessionStorage.setItem('perdoruesi', JSON.stringify(perdoruesi));
-  shfaqFaqen();
-  mesazh('Mirë se erdhe, ' + perdoruesi.emri + '.');
-}
-
-function dil() {
-  token = null;
-  perdoruesi = null;
-  sesioniPerPagese = null;
-  sessionStorage.clear();
-  shfaqFaqen();
-}
-
-merr('dil').onclick = dil;
-
-//home
-
-function shfaqFaqen() {
-  const kycur = token !== null;
-  merr('hyrja').classList.toggle('fshehur', kycur);
-  merr('aplikacioni').classList.toggle('fshehur', !kycur);
-  if (!kycur) return;
-
-  merr('emri-perdoruesit').textContent = perdoruesi.emri + ' ' + perdoruesi.mbiemri;
-  const rolet = { SHOFER: 'Shofer', OPERATOR: 'Operator', ADMIN: 'Admin' };
-  merr('roli').textContent = rolet[perdoruesi.roli];
-
-  // disa gjera i sheh vetem stafi
-  document.querySelectorAll('.vetem-stafi').forEach(function (el) {
-    el.classList.toggle('fshehur', !eshteStaf());
-  });
-  document.querySelectorAll('#veprimi-sensorit [data-staf]').forEach(function (opsioni) {
-    opsioni.hidden = !eshteStaf();
-  });
-  merr('stafi-rezervim').classList.toggle('fshehur', !eshteStaf());
-
-  if (eshteStaf()) {
-    merr('t-lista-rezervimeve').textContent = 'Të gjitha rezervimet';
-    merr('t-fundit-rez').textContent = 'Rezervimet e fundit';
-    merr('t-rez-emri').textContent = 'Rezervime aktive';
-    merr('t-pag-emri').textContent = 'Të arkëtuara';
-  } else {
-    merr('t-lista-rezervimeve').textContent = 'Rezervimet e mia';
-    merr('t-fundit-rez').textContent = 'Rezervimet e mia';
-    merr('t-rez-emri').textContent = 'Rezervimet e mia aktive';
-    merr('t-pag-emri').textContent = 'Për të paguar';
-  }
-
-  hapFaqen('pasqyra');
-  rifresko();
-}
-
-// menyja anash
-const titujt = {
-  pasqyra: ['Pasqyra', 'Gjendja e parkingut tani.'],
-  rezervimet: ['Rezervimet', 'Rezervo një vend para se të vish.'],
-  pagesat: ['Qëndrimet & pagesat', 'Sa qëndroi secila makinë dhe sa u pagua.'],
-  statistikat: ['Statistikat', 'Zënia, rezervimet dhe të ardhurat e parkingut.'],
-};
-
-function hapFaqen(emri) {
-  document.querySelectorAll('.menyja').forEach(function (b) {
-    b.classList.toggle('aktive', b.dataset.pamja === emri);
-  });
-  document.querySelectorAll('.pamja').forEach(function (faqja) {
-    faqja.classList.toggle('aktive', faqja.id === emri);
-  });
-  merr('titulli-faqes').textContent = titujt[emri][0];
-  merr('nentitulli-faqes').textContent = titujt[emri][1];
-  if (emri === 'rezervimet' && eshteStaf()) {
-    merr('nentitulli-faqes').textContent = 'Rezervimet e të gjithë shoferëve.';
-  }
-  window.scrollTo(0, 0);
-}
-
-document.querySelectorAll('[data-pamja]').forEach(function (b) {
-  b.onclick = function () { hapFaqen(b.dataset.pamja); };
-});
-document.querySelectorAll('[data-shko]').forEach(function (b) {
-  b.onclick = function () { hapFaqen(b.dataset.shko); };
-});
-
-// harta e parkingut 
+//  harta e parkingut 
 
 const ngjyratEMakinave = ['#c9ced6', '#2f6fd6', '#c23b32', '#f4f4f2', '#3b3f46', '#2e8a57'];
 
@@ -226,24 +14,36 @@ function vizatoMakinen(vendi, animacion) {
     '</svg>';
 }
 
-function vizatoHarten() {
-  const simulim = merr('simulo').checked;
-  const harta = merr('harta');
-  harta.classList.toggle('simulim', simulim);
-  let html = '';
+// vizaton te gjitha zonat e nje parkingu ne elementin e dhene
+function vizatoHarten(elementId, parkinguId, perStafin) {
+  const harta = merr(elementId);
+  const parkingu = parkinguSipasId(parkinguId);
+  if (!parkingu) {
+    harta.innerHTML = '<p class="bosh-erret">Ky parking s\'ka ende zona.</p>';
+    return;
+  }
+  const zonatEParkingut = parkingu.zonat.slice().sort(function (a, b) { return a.emri.localeCompare(b.emri); });
+  if (zonatEParkingut.length === 0) {
+    harta.innerHTML = '<p class="bosh-erret">Ky parking s\'ka ende zona.' + (eshteAdmin() ? ' Shtoje të parën me "+ Shto zonë".' : '') + '</p>';
+    return;
+  }
 
-  for (const z of zonat) {
+  let html = '';
+  for (const z of zonatEParkingut) {
+    const vendetEZones = vendet.filter(function (v) { return v.zonaId === z.id; })
+      .sort(function (a, b) { return a.numri.localeCompare(b.numri, undefined, { numeric: true }); });
+    const teLira = vendetEZones.filter(function (v) { return v.statusi === 'I_LIRE'; }).length;
+    const kati = z.kati === 0 ? 'përdhese' : (z.kati < 0 ? 'kati ' + z.kati : 'kati ' + z.kati);
+
     html += '<div class="zona">';
     html += '<div class="tabela-udhezuese">' +
-      '<span class="emri">Zona ' + pastro(z.zona) + '</span>' +
-      '<span class="numri' + (z.teLira === 0 ? ' zero' : '') + '">' + z.teLira + '</span>' +
-      '<span class="pershkrim">' + (z.teLira === 1 ? 'vend i lirë' : 'të lira nga ' + z.gjithsej) + '</span>' +
+      '<span class="emri">Zona ' + pastro(z.emri) + '</span>' +
+      '<span class="numri' + (teLira === 0 ? ' zero' : '') + '">' + teLira + '</span>' +
+      '<span class="pershkrim">' + (teLira === 1 ? 'vend i lirë' : 'të lira nga ' + vendetEZones.length) + ', ' + kati + '</span>' +
       '</div>';
 
     html += '<div class="rreshti-vendeve">';
-    for (const v of vendet) {
-      if (v.zonaId !== z.zonaId) continue;
-
+    for (const v of vendetEZones) {
       let simboli = '';
       if (v.statusi === 'I_REZERVUAR') simboli = 'R';
       else if (v.statusi === 'JASHTE_FUNKSIONIT') simboli = 'X';
@@ -252,115 +52,332 @@ function vizatoHarten() {
 
       // animacion vetem kur vendi sapo u zu
       const sapoUZu = statusetEVjetra[v.id] !== undefined && statusetEVjetra[v.id] !== 'I_ZENE';
+      const zgjedhur = vendiZgjedhur === v.id ? ' zgjedhur' : '';
 
-      html += '<button type="button" class="vendi ' + v.statusi + '" data-id="' + v.id + '"' +
-        (simulim ? '' : ' disabled') + ' aria-label="Vendi ' + pastro(v.numri) + '">';
+      html += '<button type="button" class="vendi ' + v.statusi + zgjedhur + '" data-id="' + v.id + '" ' +
+        'aria-label="Vendi ' + pastro(v.numri) + ', ' + tekstiGjendjes(v.statusi).replace(/<[^>]+>/g, '') + '">';
       if (simboli) html += '<span class="simbol">' + simboli + '</span>';
       if (v.statusi === 'I_ZENE') html += vizatoMakinen(v, sapoUZu);
       if (v.statusi === 'JASHTE_FUNKSIONIT') html += '<span class="kon">⚠</span>';
       html += '<span class="nr">' + pastro(v.numri) + '</span></button>';
     }
+    if (perStafin && eshteAdmin()) {
+      html += '<button type="button" class="vendi shto-vend" data-zona="' + z.id + '" aria-label="Shto vend në zonën ' + pastro(z.emri) + '">+<span class="nr">Vend</span></button>';
+    }
     html += '</div></div>';
   }
   harta.innerHTML = html;
 
-  // ruajme statuset per heren tjeter
-  statusetEVjetra = {};
-  for (const v of vendet) statusetEVjetra[v.id] = v.statusi;
+  harta.querySelectorAll('.vendi[data-id]').forEach(function (butoni) {
+    butoni.onclick = function () {
+      const id = Number(butoni.dataset.id);
+      if (perStafin) hapVendinPerStafin(id);
+      else hapVendinPerShoferin(id);
+    };
+  });
+  harta.querySelectorAll('.shto-vend').forEach(function (butoni) {
+    butoni.onclick = function () { shtoVendNeZone(Number(butoni.dataset.zona)); };
+  });
+}
+// SHOFERI zgjedh lagjen, parkingun dhe vendin
 
-  harta.querySelectorAll('.vendi').forEach(function (butoni) {
-    butoni.onclick = function () { klikoVendin(Number(butoni.dataset.id)); };
+function lagjet() {
+  const lista = [];
+  for (const p of parkingjet) {
+    const l = p.lagjja || 'Pa lagje';
+    if (!lista.includes(l)) lista.push(l);
+  }
+  return lista.sort();
+}
+
+// sa vende te lira ka nje parking (dhe sa zona kane vend te lire)
+function permbledhjaEParkingut(parkingu) {
+  const zonatEParkingut = zonat.filter(function (z) { return z.parkinguId === parkingu.id; });
+  let lira = 0;
+  let gjithsej = 0;
+  let zonaMeVend = 0;
+  for (const z of zonatEParkingut) {
+    lira += z.teLira;
+    gjithsej += z.gjithsej;
+    if (z.teLira > 0) zonaMeVend++;
+  }
+  return { lira: lira, gjithsej: gjithsej, zonaMeVend: zonaMeVend, zonat: zonatEParkingut };
+}
+
+function shfaqLagjet() {
+  const lista = lagjet();
+  if (!lagjjaZgjedhur || !lista.includes(lagjjaZgjedhur)) lagjjaZgjedhur = lista[0] || null;
+
+  let html = '';
+  for (const l of lista) {
+    let lira = 0;
+    for (const p of parkingjet) {
+      if ((p.lagjja || 'Pa lagje') === l) lira += permbledhjaEParkingut(p).lira;
+    }
+    html += '<button type="button" class="cipi' + (l === lagjjaZgjedhur ? ' aktive' : '') + '" data-lagjja="' + pastro(l) + '" aria-pressed="' + (l === lagjjaZgjedhur) + '">' +
+      pastro(l) + ' <small>' + lira + ' të lira</small></button>';
+  }
+  merr('lagjet').innerHTML = html;
+  merr('lagjet').querySelectorAll('[data-lagjja]').forEach(function (b) {
+    b.onclick = function () {
+      lagjjaZgjedhur = b.dataset.lagjja;
+      parkinguShoferit = null;
+      mbyllPanelin();
+      shfaqPerShoferin();
+    };
   });
 }
 
-merr('simulo').onchange = function () {
-  merr('veprimi-sensorit').disabled = !merr('simulo').checked;
-  vizatoHarten();
-};
+function shfaqParkingjetELagjes() {
+  const teLagjes = parkingjet.filter(function (p) { return (p.lagjja || 'Pa lagje') === lagjjaZgjedhur; });
+  if (teLagjes.length === 0) {
+    merr('parkingjet-e-lagjes').innerHTML = '<p class="bosh">Në këtë lagje s\'ka ende parkingje.</p>';
+    return;
+  }
 
-// kur klikohet nje vend ne simulim, i dergojme serverit si te ishte sensori
-async function klikoVendin(vendiId) {
-  const vendi = vendet.find(function (v) { return v.id === vendiId; });
-  const veprimi = merr('veprimi-sensorit').value;
-  try {
-    if (veprimi === 'levizja') {
-      if (vendi.statusi === 'JASHTE_FUNKSIONIT') {
-        mesazh('Sensori i vendit ' + vendi.numri + ' ka defekt.', true);
-        return;
-      }
-      const iZene = vendi.statusi !== 'I_ZENE';
-      await thirr('POST', '/vendet/sensoret/' + vendi.sensoriId + '/lexime', { iZene: iZene }, { 'x-sensor-key': CELESI_SENSORIT });
-      mesazh(iZene ? 'Një makinë hyri në vendin ' + vendi.numri + '.' : 'Makina doli nga vendi ' + vendi.numri + '.');
-    } else if (veprimi === 'defekt') {
-      await thirr('POST', '/vendet/sensoret/' + vendi.sensoriId + '/defekt');
-      mesazh('Vendi ' + vendi.numri + ' doli jashtë funksionit.');
-    } else {
-      await thirr('POST', '/vendet/sensoret/' + vendi.sensoriId + '/riparim');
-      mesazh('Sensori i vendit ' + vendi.numri + ' u rregullua.');
+  let html = '';
+  for (const p of teLagjes) {
+    const pm = permbledhjaEParkingut(p);
+    html += '<button type="button" class="karta-parkingu' + (p.id === parkinguShoferit ? ' aktive' : '') + '" data-parkingu="' + p.id + '">';
+    html += '<span class="emri">' + pastro(p.emri) + '</span>';
+    html += '<span class="adresa">' + pastro(p.adresa) + ' · ' + pastro(p.orari) + '</span>';
+    html += '<span class="te-lira' + (pm.lira === 0 ? ' zero' : '') + '">' + pm.lira + '<small> / ' + pm.gjithsej + ' vende të lira</small></span>';
+    html += '<span class="zonat-e-lira">' + pm.zonaMeVend + ' nga ' + pm.zonat.length + ' zona kanë vend të lirë</span>';
+    html += '<span class="zonat">';
+    for (const z of pm.zonat) {
+      html += '<span class="zona-e-vogel' + (z.teLira === 0 ? ' plot' : '') + '">' + pastro(z.zona) + ': ' + z.teLira + '</span>';
     }
-    rifresko();
+    html += '</span></button>';
+  }
+  merr('parkingjet-e-lagjes').innerHTML = html;
+  merr('parkingjet-e-lagjes').querySelectorAll('[data-parkingu]').forEach(function (b) {
+    b.onclick = function () {
+      parkinguShoferit = Number(b.dataset.parkingu);
+      mbyllPanelin();
+      shfaqPerShoferin();
+      merr('harta-e-shoferit').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  });
+}
+
+function shfaqHartenEShoferit() {
+  const p = parkinguSipasId(parkinguShoferit);
+  merr('harta-e-shoferit').classList.toggle('fshehur', !p);
+  if (!p) return;
+  merr('titulli-hartes-shofer').textContent = p.emri;
+  merr('adresa-hartes-shofer').textContent = p.adresa + ', ' + (p.lagjja || '') + ' · orari ' + p.orari;
+  vizatoHarten('harta-shofer', p.id, false);
+}
+
+function shfaqPerShoferin() {
+  shfaqLagjet();
+  shfaqParkingjetELagjes();
+  shfaqHartenEShoferit();
+  shfaqParkiminAktiv();
+}
+
+// paneli kur shoferi klikon nje vend
+async function hapVendinPerShoferin(vendiId) {
+  const v = vendiSipasId(vendiId);
+  if (!v) return;
+  vendiZgjedhur = vendiId;
+  vizatoHarten('harta-shofer', parkinguShoferit, false);
+
+  let rezervimetEVendit = [];
+  try {
+    rezervimetEVendit = await thirr('GET', '/rezervimet/vendi/' + vendiId);
   } catch (err) {
     mesazh(err.message, true);
   }
-}
 
-//rezervimet 
+  const p = parkinguIVendit(v);
+  const z = zonaSipasId(v.zonaId);
+  const tani = new Date();
+  const jamParkuar = sesionet.some(function (s) { return s.gjendja === 'AKTIV'; });
+  const imi = rezervimetEVendit.find(function (r) { return r.eshteImi && r.statusi === 'AKTIV'; });
+  const ityTjeter = rezervimetEVendit.filter(function (r) { return !r.eshteImi; });
+  const iRadhes = ityTjeter.find(function (r) { return new Date(r.dataRezervimit + 'T' + r.oraFillimit) > tani; });
+  const tjetriTani = ityTjeter.find(function (r) { return new Date(r.dataRezervimit + 'T' + r.oraFillimit) <= tani; });
 
-function mbushFormenERezervimit() {
-  const forma = merr('forma-rezervimit');
-  if (!forma.dataRezervimit.value) {
-    const tani = new Date();
-    const pasNjeOre = new Date(tani.getTime() + 60 * 60 * 1000);
-    forma.dataRezervimit.value = tani.getFullYear() + '-' + dyShifra(tani.getMonth() + 1) + '-' + dyShifra(tani.getDate());
-    forma.oraFillimit.value = dyShifra(tani.getHours()) + ':' + dyShifra(tani.getMinutes());
-    forma.oraMbarimit.value = dyShifra(pasNjeOre.getHours()) + ':' + dyShifra(pasNjeOre.getMinutes());
+  let html = '<p class="nen">' + pastro(p ? p.emri : '') + ' · Zona ' + pastro(z ? z.emri : '') + '</p>';
+  html += '<dl class="te-dhenat"><dt>Gjendja</dt><dd>' + tekstiGjendjes(v.statusi) + '</dd>' +
+    '<dt>Lloji</dt><dd>' + tekstiLlojit(v.lloji) + '</dd></dl>';
+
+  // kush e ka rezervuar kete vend
+  html += '<h3>Rezervimet e këtij vendi</h3>';
+  if (rezervimetEVendit.length === 0) {
+    html += '<p class="bosh">Askush s\'e ka rezervuar.</p>';
+  } else {
+    html += '<ul class="lista-e-vogel">';
+    for (const r of rezervimetEVendit) {
+      html += '<li><strong>' + r.dataRezervimit.slice(8) + '.' + r.dataRezervimit.slice(5, 7) + ', ' + r.oraFillimit + '–' + r.oraMbarimit + '</strong> ' +
+        (r.eshteImi ? '<span class="gjendja AKTIV">rezervimi yt</span>' : '<span class="gjendja I_REZERVUAR">shofer tjetër</span>') + '</li>';
+    }
+    html += '</ul>';
   }
 
-  const zgjedhja = merr('zgjedh-zonen');
-  const eZgjedhura = zgjedhja.value;
-  let opsionet = '<option value="">Cilado</option>';
-  for (const z of zonat) {
-    opsionet += '<option value="' + z.zonaId + '">Zona ' + pastro(z.zona) + ' (' + z.teLira + ' të lira)</option>';
+  // paralajmerimi: dikush e ka rezervuar me vone
+  if (iRadhes && !imi && iRadhes.dataRezervimit === dataSot()) {
+    html += '<p class="paralajmerim">Ky vend është i rezervuar nga ora <strong>' + iRadhes.oraFillimit + '</strong>. ' +
+      'Nëse parkon tani, largohu para kësaj ore që të mos e vonosh shoferin tjetër.</p>';
   }
-  zgjedhja.innerHTML = opsionet;
-  zgjedhja.value = eZgjedhura;
+
+  // veprimet
+  html += '<div class="veprimet-panelit">';
+  if (imi) {
+    html += '<button type="button" class="buton plote" id="hap-qr-vendi">Shfaq QR-në e rezervimit</button>';
+  } else if (jamParkuar) {
+    html += '<p class="bosh">Je i parkuar tashmë. Largohu nga vendi aktual para se të parkosh këtu.</p>';
+  } else if (v.statusi === 'I_LIRE' || (v.statusi === 'I_REZERVUAR' && !tjetriTani)) {
+    html += '<button type="button" class="buton plote" id="parko-tani">Parko tani këtu</button>';
+  } else if (v.statusi === 'I_ZENE') {
+    html += '<p class="bosh">Vendi është i zënë tani. Mund ta rezervosh për më vonë.</p>';
+  } else if (v.statusi === 'JASHTE_FUNKSIONIT') {
+    html += '<p class="bosh">Sensori i këtij vendi është i prishur. Zgjidh një vend tjetër.</p>';
+  } else {
+    html += '<p class="bosh">Vendi është i rezervuar nga dikush tjetër tani.</p>';
+  }
+  html += '</div>';
+
+  // forma e rezervimit per kete vend
+  if (v.statusi !== 'JASHTE_FUNKSIONIT' && !imi) {
+    const fillimi = new Date(Math.ceil(tani.getTime() / (15 * 60000)) * 15 * 60000);
+    const mbarimi = new Date(fillimi.getTime() + 60 * 60000);
+    html += '<form id="forma-rezervo-vendin" class="forma-paneli">' +
+      '<h3>Rezervo këtë vend</h3>' +
+      '<label class="fusha">Data<input name="dataRezervimit" type="date" value="' + dataSot() + '" required></label>' +
+      '<div class="rresht">' +
+      '<label class="fusha">Nga ora<input name="oraFillimit" type="time" value="' + ora(fillimi) + '" required></label>' +
+      '<label class="fusha">Deri në<input name="oraMbarimit" type="time" value="' + ora(mbarimi) + '" required></label>' +
+      '</div>' +
+      '<button class="buton dyte plote" type="submit">Rezervo vendin ' + pastro(v.numri) + '</button>' +
+      '</form>';
+  }
+
+  hapPanelin('vendi', 'Vendi ' + v.numri, html);
+
+  if (merr('parko-tani')) {
+    merr('parko-tani').onclick = async function () {
+      try {
+        await thirr('POST', '/sesionet/parko', { vendiId: vendiId });
+        mesazh('U parkove te ' + emriVendit(vendiId) + '. Koha po numërohet.');
+        mbyllPanelin();
+        rifresko();
+      } catch (err) {
+        mesazh(err.message, true);
+      }
+    };
+  }
+  if (merr('hap-qr-vendi')) {
+    merr('hap-qr-vendi').onclick = function () { hapQR(imi.id); };
+  }
+  if (merr('forma-rezervo-vendin')) {
+    merr('forma-rezervo-vendin').onsubmit = async function (e) {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        const r = await thirr('POST', '/rezervimet', {
+          vendiId: vendiId,
+          dataRezervimit: f.dataRezervimit.value,
+          oraFillimit: f.oraFillimit.value,
+          oraMbarimit: f.oraMbarimit.value,
+        });
+        mesazh('Vendi ' + v.numri + ' u rezervua për ' + r.oraFillimit + '–' + r.oraMbarimit + '.');
+        await rifresko();
+        hapQR(r.id);
+      } catch (err) {
+        mesazh(err.message, true);
+      }
+    };
+  }
 }
 
-merr('forma-automjetit').onsubmit = async function (e) {
-  e.preventDefault();
-  const forma = e.target;
-  try {
-    await thirr('POST', '/rezervimet/automjeti', {
-      targa: forma.targa.value, marka: forma.marka.value, modeli: forma.modeli.value,
+// paneli me QR-ne e rezervimit; "Skano te sensori" e simulon sensorin qe e lexon
+function hapQR(rezervimiId) {
+  const r = rezervimiSipasId(rezervimiId);
+  if (!r) return;
+  const v = vendiSipasId(r.vendiId);
+  let html = '<p class="nen">' + pastro(emriVendit(r.vendiId)) + ' · ' + r.dataRezervimit + ', ' + r.oraFillimit + '–' + r.oraMbarimit + '</p>';
+  html += '<div class="kutia-qr">' + qrSvg('SMARTPARKING:' + r.kodi) + '<span class="kodi">' + pastro(r.kodi) + '</span></div>';
+  html += '<p>Kur arrin te vendi <strong>' + pastro(v ? v.numri : '') + '</strong>, mbaje telefonin para sensorit. Sensori e lexon QR-në dhe e di që vendi është yti.</p>';
+  if (r.statusi === 'AKTIV') {
+    html += '<button type="button" class="buton plote" id="skano-qr">Skano te sensori i vendit ' + pastro(v ? v.numri : '') + '</button>';
+    html += '<p class="ndihma-e-erret">Në këtë demo butoni e luan rolin e sensorit.</p>';
+  } else {
+    html += '<p class="bosh">Ky rezervim është ' + tekstiGjendjes(r.statusi, true) + '.</p>';
+  }
+  hapPanelin('qr', 'QR e rezervimit', html);
+
+  if (merr('skano-qr')) {
+    merr('skano-qr').onclick = async function () {
+      try {
+        await thirr('POST', '/sesionet/skano', { vendiId: r.vendiId, kodi: r.kodi }, { 'x-sensor-key': CELESI_SENSORIT });
+        mesazh('Sensori e njohu QR-në: vendi ' + (v ? v.numri : '') + ' është yti. Je i parkuar.');
+        mbyllPanelin();
+        rifresko();
+      } catch (err) {
+        mesazh(err.message, true);
+      }
+    };
+  }
+}
+
+// lista "Rezervimet e mia"
+function shfaqRezervimetEMia() {
+  const lista = merr('lista-rezervimeve');
+  const teMiat = rezervimet.slice().reverse();
+  if (teMiat.length === 0) {
+    lista.innerHTML = '<li class="bosh">Nuk ke rezervime. Hap "Gjej parking" dhe kliko një vend.</li>';
+    return;
+  }
+  // mos e rishkruaj listen derisa shoferi po zgjedh vonesen
+  if (lista.contains(document.activeElement) && document.activeElement.matches('select')) return;
+
+  let html = '';
+  for (const r of teMiat) {
+    html += '<li><span class="kryesor">' + pastro(emriVendit(r.vendiId)) + ' ' + tekstiGjendjes(r.statusi, true) + '</span>';
+    html += '<div class="veprimet">';
+    if (r.statusi === 'AKTIV') {
+      html += '<button type="button" class="buton vogel" data-qr="' + r.id + '">QR</button>';
+      html += zgjedhjaEVonese(r);
+      html += '<button type="button" class="buton rrezik vogel" data-anulo="' + r.id + '">Anulo</button>';
+    }
+    html += '</div>';
+    let koha = r.dataRezervimit + ', ' + r.oraFillimit + '–' + r.oraMbarimit;
+    if (r.minutaVonese > 0) koha += ' · vonohet ' + r.minutaVonese + ' min';
+    html += '<span class="dyte">' + koha + '</span></li>';
+  }
+  lista.innerHTML = html;
+
+  lista.querySelectorAll('[data-qr]').forEach(function (b) {
+    b.onclick = function () { hapQR(Number(b.dataset.qr)); };
+  });
+  lista.querySelectorAll('[data-vonesa]').forEach(function (zgjedhja) {
+    zgjedhja.onchange = async function () {
+      zgjedhja.blur();
+      try {
+        await thirr('POST', '/rezervimet/' + zgjedhja.dataset.vonesa + '/vonesa', { minuta: Number(zgjedhja.value) });
+        mesazh(zgjedhja.value === '0' ? 'Vonesa u hoq.' : 'U njoftua vonesa: ' + zgjedhja.value + ' minuta.');
+      } catch (err) {
+        mesazh(err.message, true);
+      }
+      rifresko();
+    };
+  });
+  lista.querySelectorAll('[data-anulo]').forEach(function (b) {
+    dyKlikime(b, 'Kliko prapë', async function () {
+      try {
+        await thirr('POST', '/rezervimet/' + b.dataset.anulo + '/anulo', { arsyeja: 'Anuluar nga faqja' });
+        mesazh('Rezervimi u anulua.');
+        rifresko();
+      } catch (err) {
+        mesazh(err.message, true);
+      }
     });
-    mesazh('Makina u regjistrua.');
-    rifresko();
-  } catch (err) {
-    mesazh(err.message, true);
-  }
-};
+  });
+}
 
-merr('forma-rezervimit').onsubmit = async function (e) {
-  e.preventDefault();
-  const forma = e.target;
-  const rezervimi = {
-    dataRezervimit: forma.dataRezervimit.value,
-    oraFillimit: forma.oraFillimit.value,
-    oraMbarimit: forma.oraMbarimit.value,
-  };
-  if (forma.zonaId.value) rezervimi.zonaId = Number(forma.zonaId.value);
-  if (forma.llojiVendit.value) rezervimi.llojiVendit = forma.llojiVendit.value;
-
-  try {
-    const r = await thirr('POST', '/rezervimet', rezervimi);
-    mesazh('Vendi ' + emriVendit(r.vendiId) + ' u rezervua për ' + r.oraFillimit + '–' + r.oraMbarimit + '.');
-    rifresko();
-  } catch (err) {
-    mesazh(err.message, true);
-  }
-};
-
-// lista me minutat e vonese (max 2 ore), e zgjedhur vonesa qe ka tash
+// lista me minutat e vonese (max 2 ore)
 function zgjedhjaEVonese(r) {
   const minutat = [0, 15, 30, 45, 60, 90, 120];
   let html = '<select class="vonesa" data-vonesa="' + r.id + '" aria-label="Sa do të vonohesh">';
@@ -373,383 +390,331 @@ function zgjedhjaEVonese(r) {
   return html;
 }
 
-// lista e rezervimeve (sa = sa me i shfaq, per pasqyren vetem 4)
-function shfaqRezervimet(rezervimet, listaId, sa) {
-  const lista = merr(listaId);
-  const teFundit = rezervimet.slice().reverse().slice(0, sa || 1000);
+// STAFI pasqyra me harte dhe paneli i vendit
 
-  // mos e rishkruaj listen derisa shoferi po zgjedh vonesen (rifresko() thirret cdo 5 sekonda)
-  if (lista.contains(document.activeElement) && document.activeElement.matches('select.vonesa')) return;
-
-  if (teFundit.length === 0) {
-    lista.innerHTML = '<li class="bosh">' + (eshteStaf() ? 'Asnjë rezervim ende.' : 'Nuk ke rezervime. Rezervo një vend te "Rezervimet".') + '</li>';
-    return;
-  }
+function shfaqParkingjetPerStafin() {
+  if (!parkinguStafit || !parkinguSipasId(parkinguStafit)) parkinguStafit = parkingjet.length > 0 ? parkingjet[0].id : null;
 
   let html = '';
-  for (const r of teFundit) {
-    html += '<li><span class="kryesor">Vendi ' + pastro(emriVendit(r.vendiId)) + ' ' + tekstiGjendjes(r.statusi) + '</span>';
-    html += '<div class="veprimet">';
-    if (r.statusi === 'AKTIV' && !eshteStaf()) {
-      html += zgjedhjaEVonese(r);
-    }
-    if (r.statusi === 'AKTIV') {
-      html += '<button type="button" class="buton rrezik vogel" data-anulo="' + r.id + '">Anulo</button>';
-    }
-    html += '</div>';
-    let koha = r.dataRezervimit + ', ' + r.oraFillimit + '–' + r.oraMbarimit;
-    if (r.minutaVonese > 0) koha += ' · vonohet ' + r.minutaVonese + ' min';
-    html += '<span class="dyte">' + koha + '</span></li>';
+  for (const p of parkingjet) {
+    const pm = permbledhjaEParkingut(p);
+    html += '<button type="button" class="cipi' + (p.id === parkinguStafit ? ' aktive' : '') + '" data-parkingu="' + p.id + '" aria-pressed="' + (p.id === parkinguStafit) + '">' +
+      pastro(p.emri) + ' <small>' + pastro(p.lagjja || '') + ' · ' + pm.lira + '/' + pm.gjithsej + '</small></button>';
   }
-  lista.innerHTML = html;
-
-  // shoferi zgjedh sa do te vonohet (kur ka kolona)
-  lista.querySelectorAll('[data-vonesa]').forEach(function (zgjedhja) {
-    zgjedhja.onchange = async function () {
-      zgjedhja.blur(); // qe lista te rifreskohet pas zgjedhjes
-      try {
-        await thirr('POST', '/rezervimet/' + zgjedhja.dataset.vonesa + '/vonesa', { minuta: Number(zgjedhja.value) });
-        mesazh(zgjedhja.value === '0' ? 'Vonesa u hoq.' : 'U njoftua vonesa: ' + zgjedhja.value + ' minuta.');
-        rifresko();
-      } catch (err) {
-        mesazh(err.message, true);
-        rifresko();
-      }
+  merr('parkingjet-staf').innerHTML = html || '<p class="bosh">S\'ka parkingje. Shtoji te "Administrimi".</p>';
+  merr('parkingjet-staf').querySelectorAll('[data-parkingu]').forEach(function (b) {
+    b.onclick = function () {
+      parkinguStafit = Number(b.dataset.parkingu);
+      mbyllPanelin();
+      shfaqPasqyren();
     };
   });
+}
 
-  lista.querySelectorAll('[data-anulo]').forEach(function (b) {
-    b.onclick = async function () {
+function shfaqPasqyren() {
+  shfaqParkingjetPerStafin();
+  const p = parkinguSipasId(parkinguStafit);
+  merr('titulli-hartes').textContent = p ? p.emri : 'Harta e parkingut';
+  merr('adresa-hartes').textContent = p ? p.adresa + ', ' + (p.lagjja || '') + ' · kapaciteti ' + p.kapaciteti + ' · orari ' + p.orari : '';
+  merr('shto-zone').disabled = !p;
+
+  // treguesit per parkingun e zgjedhur
+  const pm = p ? permbledhjaEParkingut(p) : { lira: 0, gjithsej: 0, zonat: [] };
+  let rez = 0, zene = 0, prish = 0;
+  for (const z of pm.zonat) {
+    rez += z.teRezervuara;
+    zene += z.teZena;
+    prish += z.jashteFunksionit;
+  }
+  merr('t-lira').innerHTML = pm.lira + '<small> / ' + pm.gjithsej + '</small>';
+  merr('t-lira-shenim').textContent = pm.zonaMeVend + ' nga ' + pm.zonat.length + ' zona kanë vend';
+  merr('t-rez').textContent = rez;
+  merr('t-rez-shenim').textContent = 'me rezervim aktiv';
+  merr('t-brenda').textContent = zene;
+  merr('t-brenda-shenim').textContent = 'makina në vend tani';
+  merr('t-prish').textContent = prish;
+  merr('t-prish-shenim').textContent = prish > 0 ? 'sensorë për t\'u rregulluar' : 'Të gjithë sensorët punojnë';
+
+  if (p) vizatoHarten('harta-staf', p.id, true);
+  else merr('harta-staf').innerHTML = '';
+}
+
+// paneli anash kur stafi klikon nje vend (A1, B2...)
+function hapVendinPerStafin(vendiId) {
+  const v = vendiSipasId(vendiId);
+  if (!v) {
+    mbyllPanelin();
+    return;
+  }
+  vendiZgjedhur = vendiId;
+  vizatoHarten('harta-staf', parkinguStafit, true);
+
+  const z = zonaSipasId(v.zonaId);
+  const p = parkinguIVendit(v);
+  const s = sesioniAktivIVendit(v.id);
+
+  let html = '<p class="nen">' + pastro(p ? p.emri : '') + ' · Zona ' + pastro(z ? z.emri : '') + ' · sensori #' + v.sensoriId + '</p>';
+  html += '<dl class="te-dhenat"><dt>Gjendja</dt><dd>' + tekstiGjendjes(v.statusi) + '</dd>' +
+    '<dt>Lloji</dt><dd>' + tekstiLlojit(v.lloji) + '</dd>' +
+    '<dt>Sensori</dt><dd>' + (v.statusi === 'JASHTE_FUNKSIONIT' ? '<span class="gjendja E_DESHTUAR">me defekt</span>' : '<span class="gjendja AKTIV">punon</span>') + '</dd></dl>';
+
+  // makina qe eshte brenda tani
+  if (s) {
+    const a = s.automjetiId ? automjetiSipasId(s.automjetiId) : null;
+    const pr = s.perdoruesiId ? perdoruesiSipasId(s.perdoruesiId) : null;
+    const r = s.rezervimiId ? rezervimiSipasId(s.rezervimiId) : null;
+    html += '<h3>Kush është brenda</h3><dl class="te-dhenat">' +
+      '<dt>Makina</dt><dd>' + (a ? pastro(a.targa) + (a.marka ? ', ' + pastro(a.marka) : '') + (a.ngjyra ? ', ' + pastro(a.ngjyra) : '') : 'e panjohur (pa rezervim)') + '</dd>' +
+      '<dt>Shoferi</dt><dd>' + (pr ? pastro(pr.emri + ' ' + pr.mbiemri) : '–') + '</dd>' +
+      '<dt>Erdhi</dt><dd>' + dataDheOra(s.hyrja) + '</dd>' +
+      '<dt>Ka qëndruar</dt><dd><strong>' + kohezgjatja(minutatMes(s.hyrja)) + '</strong></dd>' +
+      '<dt>Do të qëndrojë deri</dt><dd>' + (r ? r.oraMbarimit + ' (sipas rezervimit)' : 'pa orar të caktuar') + '</dd></dl>';
+  }
+
+  // rezervimet e vendit
+  const teVendit = rezervimet.filter(function (r) { return r.vendiId === v.id && (r.statusi === 'AKTIV' || r.statusi === 'NE_PERDORIM'); });
+  html += '<h3>Rezervimet e vendit</h3>';
+  if (teVendit.length === 0) {
+    html += '<p class="bosh">Asnjë rezervim i hapur.</p>';
+  } else {
+    html += '<ul class="lista-e-vogel">';
+    for (const r of teVendit) {
+      const pr = perdoruesiSipasId(r.perdoruesiId);
+      html += '<li><strong>' + r.dataRezervimit + ', ' + r.oraFillimit + '–' + r.oraMbarimit + '</strong> ' + tekstiGjendjes(r.statusi, true) +
+        '<br><span class="zbehte">' + (pr ? pastro(pr.emri + ' ' + pr.mbiemri) : 'Shoferi #' + r.perdoruesiId) + (r.minutaVonese ? ' · vonohet ' + r.minutaVonese + ' min' : '') + '</span></li>';
+    }
+    html += '</ul>';
+  }
+
+  // veprimet
+  html += '<h3>Çka do të bësh?</h3><div class="rrjeta-veprimeve">';
+  if (v.statusi !== 'I_ZENE' && v.statusi !== 'JASHTE_FUNKSIONIT') {
+    html += '<button type="button" class="buton vije" id="v-zene">Shëno të zënë</button>';
+  }
+  if (v.statusi === 'I_ZENE') {
+    html += '<button type="button" class="buton vije" id="v-lire">Shëno të lirë</button>';
+  }
+  if (v.statusi !== 'JASHTE_FUNKSIONIT') {
+    html += '<button type="button" class="buton vije rrezik" id="v-defekt">Sensori u prish</button>';
+  } else {
+    html += '<button type="button" class="buton vije" id="v-riparim">Sensori u rregullua</button>';
+  }
+  html += '</div>';
+
+  if (eshteAdmin()) {
+    html += '<form id="forma-vendit" class="forma-paneli">' +
+      '<h3>Ndrysho vendin</h3>' +
+      '<div class="rresht">' +
+      '<label class="fusha">Numri<input name="numri" value="' + pastro(v.numri) + '" required></label>' +
+      '<label class="fusha">Lloji<select name="lloji">' +
+      '<option value="STANDARD"' + (v.lloji === 'STANDARD' ? ' selected' : '') + '>Standard</option>' +
+      '<option value="ELEKTRIK"' + (v.lloji === 'ELEKTRIK' ? ' selected' : '') + '>Elektrik</option>' +
+      '<option value="AFTESI_TE_KUFIZUARA"' + (v.lloji === 'AFTESI_TE_KUFIZUARA' ? ' selected' : '') + '>Aftësi të kufizuara</option>' +
+      '</select></label></div>' +
+      '<button class="buton vije plote" type="submit">Ruaj ndryshimet</button>' +
+      '</form>' +
+      '<button type="button" class="buton rrezik plote" id="v-fshi">Fshi vendin ' + pastro(v.numri) + '</button>';
+  }
+
+  hapPanelin('vendi', 'Vendi ' + v.numri, html);
+
+  // te gjitha veprimet perfundojne njesoj: rifresko dhe rihap panelin
+  async function bej(veprimi, mesazhi) {
+    try {
+      await veprimi();
+      mesazh(mesazhi);
+      await rifresko();
+      if (vendiSipasId(vendiId)) hapVendinPerStafin(vendiId);
+      else mbyllPanelin();
+    } catch (err) {
+      mesazh(err.message, true);
+    }
+  }
+
+  if (merr('v-zene')) merr('v-zene').onclick = function () {
+    bej(function () { return thirr('POST', '/vendet/' + v.id + '/zenia', { iZene: true }); }, 'Vendi ' + v.numri + ' u shënua i zënë.');
+  };
+  if (merr('v-lire')) merr('v-lire').onclick = function () {
+    bej(function () { return thirr('POST', '/vendet/' + v.id + '/zenia', { iZene: false }); }, 'Vendi ' + v.numri + ' u lirua.');
+  };
+  if (merr('v-defekt')) merr('v-defekt').onclick = function () {
+    bej(function () { return thirr('POST', '/vendet/sensoret/' + v.sensoriId + '/defekt'); }, 'Vendi ' + v.numri + ' doli jashtë funksionit.');
+  };
+  if (merr('v-riparim')) merr('v-riparim').onclick = function () {
+    bej(function () { return thirr('POST', '/vendet/sensoret/' + v.sensoriId + '/riparim'); }, 'Sensori i vendit ' + v.numri + ' u rregullua.');
+  };
+  if (merr('forma-vendit')) merr('forma-vendit').onsubmit = function (e) {
+    e.preventDefault();
+    const f = e.target;
+    bej(function () { return thirr('PATCH', '/vendet/' + v.id, { numri: f.numri.value, lloji: f.lloji.value }); }, 'Vendi u ndryshua.');
+  };
+  if (merr('v-fshi')) {
+    dyKlikime(merr('v-fshi'), 'Kliko prapë për ta fshirë', function () {
+      bej(function () { return thirr('DELETE', '/vendet/' + v.id); }, 'Vendi ' + v.numri + ' u fshi.');
+    });
+  }
+}
+
+// admini shton nje vend ne fund te zones (p.sh. A5)
+async function shtoVendNeZone(zonaId) {
+  const z = zonaSipasId(zonaId);
+  const ekzistuese = vendet.filter(function (v) { return v.zonaId === zonaId; });
+  let maks = 0;
+  for (const v of ekzistuese) {
+    const n = parseInt(String(v.numri).replace(/\D/g, ''), 10);
+    if (n > maks) maks = n;
+  }
+  try {
+    const v = await thirr('POST', '/vendet', { zonaId: zonaId, numri: z.emri + (maks + 1) });
+    mesazh('U shtua vendi ' + v.numri + '.');
+    rifresko();
+  } catch (err) {
+    mesazh(err.message, true);
+  }
+}
+
+// paneli per zone te re: emri, kati dhe sa vende
+merr('shto-zone').onclick = function () {
+  const p = parkinguSipasId(parkinguStafit);
+  if (!p) return;
+  const shkronjat = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const teZena = p.zonat.map(function (z) { return z.emri; });
+  let emri = '';
+  for (const s of shkronjat) {
+    if (!teZena.includes(s)) {
+      emri = s;
+      break;
+    }
+  }
+
+  const html = '<p class="nen">' + pastro(p.emri) + '</p>' +
+    '<form id="forma-zones" class="forma-paneli">' +
+    '<div class="rresht">' +
+    '<label class="fusha">Emri i zonës<input name="emri" value="' + emri + '" required></label>' +
+    '<label class="fusha">Kati<input name="kati" type="number" value="0"></label>' +
+    '</div>' +
+    '<div class="rresht">' +
+    '<label class="fusha">Sa vende<input name="sa" type="number" min="1" max="20" value="4" required></label>' +
+    '<label class="fusha">Lloji<select name="lloji"><option value="STANDARD">Standard</option><option value="ELEKTRIK">Elektrik</option><option value="AFTESI_TE_KUFIZUARA">Aftësi të kufizuara</option></select></label>' +
+    '</div>' +
+    '<button class="buton plote" type="submit">Shto zonën</button>' +
+    '</form>';
+  hapPanelin('zona', 'Zonë e re', html);
+
+  merr('forma-zones').onsubmit = async function (e) {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      const zona = await thirr('POST', '/vendet/zonat', { parkinguId: p.id, emri: f.emri.value, kati: Number(f.kati.value) });
+      const sa = Number(f.sa.value);
+      for (let i = 1; i <= sa; i++) {
+        await thirr('POST', '/vendet', { zonaId: zona.id, numri: zona.emri + i, lloji: f.lloji.value });
+      }
+      mesazh('Zona ' + zona.emri + ' u shtua me ' + sa + ' vende.');
+      mbyllPanelin();
+      rifresko();
+    } catch (err) {
+      mesazh(err.message, true);
+      rifresko();
+    }
+  };
+};
+
+// tabela e te gjitha rezervimeve per stafin
+merr('filtri-rezervimeve').onchange = function () { shfaqRezervimetPerStafin(); };
+
+function shfaqRezervimetPerStafin() {
+  const tabela = merr('tabela-rezervimeve');
+  const filtri = merr('filtri-rezervimeve').value;
+  const lista = rezervimet.filter(function (r) { return !filtri || r.statusi === filtri; }).reverse();
+  if (lista.length === 0) {
+    tabela.innerHTML = '<tbody><tr><td class="bosh">Asnjë rezervim.</td></tr></tbody>';
+    return;
+  }
+  let html = '<thead><tr><th>Shoferi</th><th>Makina</th><th>Vendi</th><th>Data</th><th>Ora</th><th>Vonesa</th><th>Statusi</th><th></th></tr></thead><tbody>';
+  for (const r of lista) {
+    const p = perdoruesiSipasId(r.perdoruesiId);
+    const a = automjetet.find(function (x) { return x.perdoruesiId === r.perdoruesiId; });
+    html += '<tr><td>' + (p ? pastro(p.emri + ' ' + p.mbiemri) : '#' + r.perdoruesiId) + '</td>' +
+      '<td>' + (a ? pastro(a.targa) : '–') + '</td>' +
+      '<td>' + pastro(emriVendit(r.vendiId)) + '</td>' +
+      '<td>' + r.dataRezervimit + '</td>' +
+      '<td>' + r.oraFillimit + '–' + r.oraMbarimit + '</td>' +
+      '<td>' + (r.minutaVonese ? r.minutaVonese + ' min' : '–') + '</td>' +
+      '<td>' + tekstiGjendjes(r.statusi, true) + '</td><td class="veprimi">';
+    if (r.statusi === 'AKTIV') html += '<button type="button" class="buton vogel rrezik" data-anulo="' + r.id + '">Anulo</button>';
+    html += '</td></tr>';
+  }
+  tabela.innerHTML = html + '</tbody>';
+  tabela.querySelectorAll('[data-anulo]').forEach(function (b) {
+    dyKlikime(b, 'Kliko prapë', async function () {
       try {
-        await thirr('POST', '/rezervimet/' + b.dataset.anulo + '/anulo', { arsyeja: 'Anuluar nga faqja' });
+        await thirr('POST', '/rezervimet/' + b.dataset.anulo + '/anulo', { arsyeja: 'Anuluar nga stafi' });
         mesazh('Rezervimi u anulua.');
         rifresko();
       } catch (err) {
         mesazh(err.message, true);
       }
-    };
-  });
-}
-
-// qendrimet dhe pagesat
-
-function shfaqSesionet(sesionet, listaId, sa) {
-  const lista = merr(listaId);
-  const teFundit = sesionet.slice().reverse().slice(0, sa || 1000);
-
-  if (teFundit.length === 0) {
-    lista.innerHTML = '<li class="bosh">' + (eshteStaf() ? 'Asnjë makinë nuk ka hyrë ende.' : 'Kur makina jote hyn në parking, qëndrimi shfaqet këtu.') + '</li>';
-    return;
-  }
-
-  let html = '';
-  for (const s of teFundit) {
-    let koha = s.dalja ? ora(s.hyrja) + '–' + ora(s.dalja) : 'hyri në ' + ora(s.hyrja);
-    if (s.shumaTotale !== null && s.shumaTotale !== undefined) koha += ', ' + euro(s.shumaTotale);
-    if (!s.rezervimiId) koha += ', pa rezervim';
-
-    html += '<li><span class="kryesor">Vendi ' + pastro(emriVendit(s.vendiId)) + ' ' + tekstiGjendjes(s.gjendja) + '</span>';
-    html += '<div class="veprimet">';
-    // shoferi paguan qendrimet e veta, stafi ato pa shofer (pa rezervim)
-    if (s.gjendja === 'PERFUNDUAR' && (!eshteStaf() || s.perdoruesiId === null)) {
-      html += '<button type="button" class="buton vogel" data-paguaj="' + s.id + '">Paguaj</button>';
-    }
-    html += '</div><span class="dyte">' + koha + '</span>';
-    if (listaId === 'lista-sesioneve' && sesioniPerPagese === s.id) {
-      html += formaEPageses();
-    }
-    html += '</li>';
-  }
-  lista.innerHTML = html;
-
-  lista.querySelectorAll('[data-paguaj]').forEach(function (b) {
-    b.onclick = function () {
-      const id = Number(b.dataset.paguaj);
-      sesioniPerPagese = sesioniPerPagese === id && listaId === 'lista-sesioneve' ? null : id;
-      if (listaId !== 'lista-sesioneve') hapFaqen('pagesat');
-      rifresko();
-    };
-  });
-
-  if (listaId === 'lista-sesioneve' && sesioniPerPagese !== null && lista.querySelector('.pagesa')) {
-    pergatitFormenEPageses();
-  }
-}
-
-function formaEPageses() {
-  return '<form class="pagesa" id="forma-pageses">' +
-    '<div class="shuma" id="shuma-pageses">…</div>' +
-    '<label class="fusha">Mënyra e pagesës<select name="metoda">' +
-    '<option value="KARTELE">Kartelë</option><option value="CASH">Cash</option><option value="MOBILE">Me telefon</option>' +
-    '</select></label>' +
-    '<label class="fusha" data-per="KARTELE">4 shifrat e fundit të kartelës<input name="katerShifratEFundit" maxlength="4" placeholder="4242"></label>' +
-    '<label class="fusha fshehur" data-per="CASH">Shuma që jep (€)<input name="shumaEDhene" type="number" min="0" step="0.5" placeholder="5"></label>' +
-    '<label class="fusha fshehur" data-per="MOBILE">Numri i telefonit<input name="telefoni" placeholder="+38344123456"></label>' +
-    '<button class="buton" type="submit">Paguaj tani</button>' +
-    '</form>';
-}
-
-async function pergatitFormenEPageses() {
-  const forma = merr('forma-pageses');
-  const id = sesioniPerPagese;
-
-  // sa kushton qendrimi
-  try {
-    const llogaria = await thirr('GET', '/pagesat/llogarit/' + id);
-    merr('shuma-pageses').innerHTML = euro(llogaria.shuma) + ' <small>' + llogaria.minutat + ' minuta, ' + pastro(llogaria.pershkrimi) + '</small>';
-  } catch (err) {
-    merr('shuma-pageses').textContent = err.message;
-  }
-
-  // shfaq fushen sipas menyres se pageses
-  forma.metoda.onchange = function () {
-    forma.querySelectorAll('[data-per]').forEach(function (fusha) {
-      fusha.classList.toggle('fshehur', fusha.dataset.per !== forma.metoda.value);
     });
-  };
-
-  forma.onsubmit = async function (e) {
-    e.preventDefault();
-    const pagesa = { sesioniId: id, metoda: forma.metoda.value };
-    if (pagesa.metoda === 'KARTELE') pagesa.katerShifratEFundit = forma.katerShifratEFundit.value;
-    if (pagesa.metoda === 'CASH') pagesa.shumaEDhene = Number(forma.shumaEDhene.value);
-    if (pagesa.metoda === 'MOBILE') pagesa.telefoni = forma.telefoni.value;
-
-    try {
-      const p = await thirr('POST', '/pagesat', pagesa);
-      if (p.statusi === 'E_KRYER') {
-        mesazh(p.mesazhi || 'U paguan ' + euro(p.shuma) + '.');
-        sesioniPerPagese = null;
-      } else {
-        mesazh(p.mesazhi || 'Pagesa dështoi, provo një mënyrë tjetër.', true);
-      }
-      rifresko();
-    } catch (err) {
-      mesazh(err.message, true);
-    }
-  };
+  });
 }
 
-function shfaqPagesat(pagesat) {
-  const lista = merr('lista-pagesave');
-  if (pagesat.length === 0) {
-    lista.innerHTML = '<li class="bosh">Asnjë pagesë ende.</li>';
-    return;
-  }
-  const metodat = { KARTELE: 'kartelë', CASH: 'cash', MOBILE: 'telefon' };
-  let html = '';
-  for (const p of pagesat.slice().reverse()) {
-    html += '<li><span class="kryesor">' + euro(p.shuma) + ', ' + metodat[p.metoda] + ' ' + tekstiGjendjes(p.statusi) + '</span>';
-    html += '<div class="veprimet">';
-    if (p.statusi === 'E_KRYER' && perdoruesi.roli === 'ADMIN') {
-      html += '<button type="button" class="buton vije vogel" data-rimburso="' + p.id + '">Rimburso</button>';
-    }
-    html += '</div><span class="dyte">Qëndrimi #' + p.sesioniId + (p.dataPageses ? ', ' + ora(p.dataPageses) : '') + '</span></li>';
-  }
-  lista.innerHTML = html;
+// ADMINI: parkingjet (perdoruesit jane te llogaria.js)
 
-  lista.querySelectorAll('[data-rimburso]').forEach(function (b) {
-    b.onclick = async function () {
+function shfaqParkingjetPerAdminin() {
+  const tabela = merr('tabela-parkingjeve');
+  let html = '<thead><tr><th>Emri</th><th>Lagjja</th><th>Adresa</th><th>Zonat</th><th>Vende të lira</th><th>Orari</th><th></th></tr></thead><tbody>';
+  for (const p of parkingjet) {
+    const pm = permbledhjaEParkingut(p);
+    html += '<tr><td><strong>' + pastro(p.emri) + '</strong></td><td>' + pastro(p.lagjja || '–') + '</td><td>' + pastro(p.adresa) + '</td>' +
+      '<td>' + pm.zonat.map(function (z) { return pastro(z.zona); }).join(', ') + '</td>' +
+      '<td>' + pm.lira + ' / ' + pm.gjithsej + ' <span class="zbehte">(kap. ' + p.kapaciteti + ')</span></td>' +
+      '<td>' + pastro(p.orari) + '</td>' +
+      '<td class="veprimi"><button type="button" class="buton vogel vije" data-shiko="' + p.id + '">Harta</button>' +
+      '<button type="button" class="buton vogel rrezik" data-fshi="' + p.id + '">Fshi</button></td></tr>';
+  }
+  tabela.innerHTML = html + '</tbody>';
+
+  tabela.querySelectorAll('[data-shiko]').forEach(function (b) {
+    b.onclick = function () {
+      parkinguStafit = Number(b.dataset.shiko);
+      hapFaqen('pasqyra');
+      shfaqPasqyren();
+    };
+  });
+  tabela.querySelectorAll('[data-fshi]').forEach(function (b) {
+    dyKlikime(b, 'Kliko prapë', async function () {
       try {
-        await thirr('POST', '/pagesat/' + b.dataset.rimburso + '/rimburso');
-        mesazh('Pagesa u rimbursua.');
+        await thirr('DELETE', '/vendet/parkingjet/' + b.dataset.fshi);
+        mesazh('Parkingu u fshi.');
         rifresko();
       } catch (err) {
         mesazh(err.message, true);
       }
-    };
+    });
   });
+
+  merr('lista-lagjeve').innerHTML = lagjet().map(function (l) { return '<option value="' + pastro(l) + '">'; }).join('');
 }
 
-//kartat e pasqyres 
-
-function shfaqKartat(rezervimet, sesionet, pagesat) {
-  let lira = 0, gjithsej = 0, jashte = 0;
-  for (const z of zonat) {
-    lira += z.teLira;
-    gjithsej += z.gjithsej;
-    jashte += z.jashteFunksionit;
-  }
-  merr('t-lira').innerHTML = lira + '<small> / ' + gjithsej + '</small>';
-  merr('t-lira-shenim').textContent = jashte > 0 ? jashte + ' jashtë funksionit' : 'Të gjithë sensorët punojnë';
-
-  const aktive = rezervimet.filter(function (r) { return r.statusi === 'AKTIV'; }).length;
-  const neParking = rezervimet.filter(function (r) { return r.statusi === 'NE_PERDORIM'; }).length;
-  merr('t-rez').textContent = aktive;
-  merr('t-rez-shenim').textContent = neParking + ' në përdorim tani';
-
-  const brenda = sesionet.filter(function (s) { return s.gjendja === 'AKTIV'; }).length;
-  merr('t-brenda').textContent = brenda;
-  merr('t-brenda-shenim').textContent = sesionet.length + ' qëndrime gjithsej';
-
-  const paPaguar = sesionet.filter(function (s) { return s.gjendja === 'PERFUNDUAR'; }).length;
-  if (eshteStaf()) {
-    const kryera = pagesat.filter(function (p) { return p.statusi === 'E_KRYER'; });
-    let shuma = 0;
-    for (const p of kryera) shuma += p.shuma;
-    merr('t-pag').textContent = euro(shuma);
-    merr('t-pag-shenim').textContent = kryera.length + ' pagesa, ' + paPaguar + ' qëndrime pa paguar';
-  } else {
-    merr('t-pag').textContent = paPaguar;
-    merr('t-pag-shenim').textContent = paPaguar > 0 ? 'Hap "Qëndrimet & pagesat" për të paguar' : 'Nuk ke asgjë për të paguar';
-  }
-
-  // numrat e verdhe te menyja
-  merr('nr-rezervimeve').textContent = aktive;
-  merr('nr-rezervimeve').classList.toggle('fshehur', aktive === 0);
-  merr('nr-per-pagese').textContent = paPaguar;
-  merr('nr-per-pagese').classList.toggle('fshehur', paPaguar === 0);
-}
-
-//  statistikat (vetem stafi) 
-
-function rreshtGrafiku(emri, pjeset, totali, vlera) {
-  let shiriti = '';
-  for (const pjesa of pjeset) {
-    if (pjesa[1] > 0) {
-      shiriti += '<span class="' + pjesa[0] + '" style="width:' + (pjesa[1] / (totali || 1)) * 100 + '%"></span>';
-    }
-  }
-  return '<li><span class="etiketa">' + emri + '</span><div class="shiriti" role="img" aria-label="' + emri + ': ' + vlera + '">' +
-    shiriti + '</div><span class="sasia">' + vlera + '</span></li>';
-}
-
-function shfaqStatistikat(rezervimet, sesionet, pagesat) {
-  let gjithsej = 0, teZena = 0;
-  for (const z of zonat) {
-    gjithsej += z.gjithsej;
-    teZena += z.teZena;
-  }
-  const perqindja = gjithsej > 0 ? Math.round(teZena / gjithsej * 100) : 0;
-
-  const kryera = pagesat.filter(function (p) { return p.statusi === 'E_KRYER'; });
-  let teArdhurat = 0;
-  for (const p of kryera) teArdhurat += p.shuma;
-  const neParking = sesionet.filter(function (s) { return s.gjendja === 'AKTIV'; }).length;
-  const paPaguar = sesionet.filter(function (s) { return s.gjendja === 'PERFUNDUAR'; }).length;
-  const neRitje = rezervimet.filter(function (r) { return r.statusi === 'AKTIV'; }).length;
-
-  // 4 numrat lart
-  merr('shifrat').innerHTML =
-    '<div class="shifra"><div class="vlera">' + perqindja + '%</div><div class="emri">Zënia tani</div>' +
-    '<div class="detaje">' + teZena + ' nga ' + gjithsej + ' vende janë të zëna</div>' +
-    '<div class="matesi"><span style="width:' + perqindja + '%"></span></div></div>' +
-    '<div class="shifra"><div class="vlera">' + euro(teArdhurat) + '</div><div class="emri">Të ardhurat</div>' +
-    '<div class="detaje">nga ' + kryera.length + ' pagesa</div></div>' +
-    '<div class="shifra"><div class="vlera">' + sesionet.length + '</div><div class="emri">Qëndrime</div>' +
-    '<div class="detaje">' + neParking + ' në parking tani, ' + paPaguar + ' pa paguar</div></div>' +
-    '<div class="shifra"><div class="vlera">' + neRitje + '</div><div class="emri">Rezervime në pritje</div>' +
-    '<div class="detaje">' + rezervimet.length + ' rezervime gjithsej</div></div>';
-
-  // zonat
-  let htmlZonat = '';
-  for (const z of zonat) {
-    htmlZonat += rreshtGrafiku('Zona ' + pastro(z.zona),
-      [['c-lire', z.teLira], ['c-rez', z.teRezervuara], ['c-zene', z.teZena], ['c-prish', z.jashteFunksionit]],
-      z.gjithsej, z.teLira + '/' + z.gjithsej);
-  }
-  merr('grafiku-zonave').innerHTML = htmlZonat;
-
-  // rezervimet sipas statusit
-  const statuset = [
-    ['AKTIV', 'Në pritje', 'c-rez'], ['NE_PERDORIM', 'Në përdorim', 'c-blu'], ['PERFUNDUAR', 'Përfunduar', 'c-lire'],
-    ['ANULUAR', 'Anuluar', 'c-zene'], ['SKADUAR', 'Skaduar', 'c-prish'],
-  ];
-  const sasite = statuset.map(function (st) {
-    return rezervimet.filter(function (r) { return r.statusi === st[0]; }).length;
-  });
-  const maksR = Math.max(1, ...sasite);
-  let htmlRez = '';
-  for (let i = 0; i < statuset.length; i++) {
-    htmlRez += rreshtGrafiku(statuset[i][1], [[statuset[i][2], sasite[i]]], maksR, sasite[i]);
-  }
-  merr('grafiku-rezervimeve').innerHTML = htmlRez;
-
-  // te ardhurat sipas menyres se pageses
-  const metodat = [['KARTELE', 'Kartelë'], ['CASH', 'Cash'], ['MOBILE', 'Telefon']];
-  const shumat = metodat.map(function (m) {
-    let s = 0;
-    for (const p of kryera) if (p.metoda === m[0]) s += p.shuma;
-    return s;
-  });
-  const maksP = Math.max(1, ...shumat);
-  let htmlPag = '';
-  for (let i = 0; i < metodat.length; i++) {
-    htmlPag += rreshtGrafiku(metodat[i][1], [['c-blu', shumat[i]]], maksP, euro(shumat[i]));
-  }
-  merr('grafiku-pagesave').innerHTML = htmlPag;
-  merr('nentitulli-pagesave').textContent = kryera.length > 0 ? 'Vetëm pagesat e kryera, ' + kryera.length + ' gjithsej.' : "Ende s'ka pagesa të kryera.";
-
-  // qendrimet e fundit dhe mesatarja
-  const teMbyllura = sesionet.filter(function (s) { return s.dalja; });
-  if (teMbyllura.length > 0) {
-    let minutaGjithsej = 0;
-    for (const s of teMbyllura) {
-      minutaGjithsej += Math.max(1, Math.round((new Date(s.dalja) - new Date(s.hyrja)) / 60000));
-    }
-    merr('qendrimi-mesatar').textContent = 'Qëndrimi mesatar: ' + Math.round(minutaGjithsej / teMbyllura.length) + ' min.';
-  } else {
-    merr('qendrimi-mesatar').textContent = "Ende s'ka qëndrime të përfunduara.";
-  }
-  shfaqSesionet(sesionet, 'qendrimet-e-fundit', 6);
-
-  merr('koha-pasqyres').textContent = 'Përditësuar në ' + new Date().toLocaleTimeString('sq-AL') + '. Rifreskohet vetë çdo 5 sekonda.';
-}
-
-//  rifreskimi 
-
-let dukeRifreskuar = false;
-
-async function rifresko() {
-  if (!token || dukeRifreskuar) return;
-  dukeRifreskuar = true;
+merr('forma-parkingut').onsubmit = async function (e) {
+  e.preventDefault();
+  const f = e.target;
   try {
-    vendet = await thirr('GET', '/vendet');
-    zonat = await thirr('GET', '/vendet/disponueshmeria');
-    const rezervimet = await thirr('GET', '/rezervimet');
-    const sesionet = await thirr('GET', '/sesionet');
-
-    vizatoHarten();
-    shfaqRezervimet(rezervimet, 'lista-rezervimeve');
-    shfaqRezervimet(rezervimet, 'pasqyra-rezervimet', 4);
-    shfaqSesionet(sesionet, 'lista-sesioneve');
-    shfaqSesionet(sesionet, 'pasqyra-sesionet', 4);
-    mbushFormenERezervimit();
-
-    let pagesat = [];
-    if (eshteStaf()) {
-      merr('forma-automjetit').classList.add('fshehur');
-      merr('forma-rezervimit').classList.add('fshehur');
-      pagesat = await thirr('GET', '/pagesat');
-      shfaqPagesat(pagesat);
-      shfaqStatistikat(rezervimet, sesionet, pagesat);
-    } else {
-      // shoferi duhet me pas makine te regjistruar para se me rezervu
-      let automjeti = null;
-      try {
-        automjeti = await thirr('GET', '/rezervimet/automjeti');
-      } catch (e) {
-        automjeti = null;
-      }
-      merr('forma-automjetit').classList.toggle('fshehur', automjeti !== null);
-      merr('forma-rezervimit').classList.toggle('fshehur', automjeti === null);
-    }
-
-    shfaqKartat(rezervimet, sesionet, pagesat);
+    const p = await thirr('POST', '/vendet/parkingjet', {
+      emri: f.emri.value,
+      adresa: f.adresa.value,
+      lagjja: f.lagjja.value,
+      kapaciteti: Number(f.kapaciteti.value),
+      orari: f.orari.value || undefined,
+    });
+    // tarifa standarde, qe parkingu te mund te paguhet menjehere
+    await thirr('PUT', '/pagesat/tarifat/' + p.id, { emertimi: 'Standarde', cmimiPerOre: 1, cmimiDitor: 8, cmimiMujor: 120 });
+    mesazh('Parkingu ' + p.emri + ' u shtua. Hap hartën dhe shto zonat.');
+    f.reset();
+    parkinguStafit = p.id;
+    rifresko();
   } catch (err) {
-    if (token) mesazh(err.message, true);
+    mesazh(err.message, true);
   }
-  dukeRifreskuar = false;
-}
-
-// sensoret ndryshojne gjendjen vete, prandaj rifreskojme cdo 5 sekonda
-setInterval(function () {
-  if (!document.hidden && sesioniPerPagese === null) rifresko();
-}, 5000);
-
-// nese ishe kycur me pare (pa e mbyll tab-in), vazhdo
-if (sessionStorage.getItem('token')) {
-  token = sessionStorage.getItem('token');
-  perdoruesi = JSON.parse(sessionStorage.getItem('perdoruesi'));
-}
-shfaqFaqen();
+};

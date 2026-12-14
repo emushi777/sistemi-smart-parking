@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#23272d">
-  <title>Smart Parking — Parkingu Qendror</title>
+  <title>Smart Parking Prishtina</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f5fbf'/%3E%3Ctext x='16' y='24' font-size='22' font-weight='900' font-family='Arial' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,13 +12,13 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- faqja e kycjes -->
+  <!-- faqja e kycjes dhe e regjistrimit -->
   <section class="hyrja" id="hyrja" aria-label="Kyçja">
     <div class="mireseardhja">
       <div>
-        <div class="marka-hyrjes"><div class="shenja-p" aria-hidden="true">P</div><div>Parkingu Qendror<span>Rr. Ferid Curri, Prishtinë</span></div></div>
+        <div class="marka-hyrjes"><div class="shenja-p" aria-hidden="true">P</div><div>Smart Parking<span>Parkingjet e Prishtinës</span></div></div>
         <h1>Gjej vendin. Rezervoje. Paguaj kur del.</h1>
-        <p>Sensorët në çdo vend tregojnë në kohë reale ku ka vend të lirë. Kyçu për ta parë parkingun dhe për të rezervuar.</p>
+        <p>Zgjidh lagjen, shiko sa vende të lira ka në çdo parking dhe rezervo vendin tënd. Te sensori e skanon QR-në dhe vendi të pret ty.</p>
       </div>
       <form class="forma-hyrjes" id="forma-kycjes">
         <h2 id="titulli-formes">Kyçu</h2>
@@ -30,22 +30,43 @@
         </div>
         <label class="fusha">Email<input name="email" type="email" autocomplete="email" required></label>
         <label class="fusha">Fjalëkalimi<input name="fjalekalimi" type="password" autocomplete="current-password" required minlength="8"></label>
+        <fieldset class="fshehur makina-regjistrimit" id="fushat-makines">
+          <legend>Makina jote</legend>
+          <div class="rresht">
+            <label class="fusha">Targa<input name="targa" placeholder="01-123-AB"></label>
+            <label class="fusha">Marka<input name="marka" placeholder="Volkswagen"></label>
+          </div>
+          <div class="rresht">
+            <label class="fusha">Modeli<input name="modeli" placeholder="Golf"></label>
+            <label class="fusha">Ngjyra<input name="ngjyra" placeholder="E bardhë"></label>
+            <label class="fusha">Lloji<select name="lloji">
+              <option value="VETURE">Veturë</option>
+              <option value="XHIP">Xhip / SUV</option>
+              <option value="FURGON">Furgon</option>
+              <option value="ELEKTRIKE">Elektrike</option>
+            </select></label>
+          </div>
+        </fieldset>
         <button class="buton plote" type="submit" id="butoni-kycjes">Kyçu</button>
         <button class="nderro" type="button" id="nderro-formen">S'ke llogari? Regjistrohu</button>
       </form>
     </div>
   </section>
 
-  <!-- home -->
+  <!-- aplikacioni pas kycjes -->
   <div class="aplikacioni fshehur" id="aplikacioni">
-    <aside>
+    <aside class="menyja-anash">
       <div class="marka">
         <div class="shenja-p" aria-hidden="true">P</div>
-        <div><strong>Smart Parking</strong><span>Parkingu Qendror</span></div>
+        <div><strong>Smart Parking</strong><span>Prishtinë</span></div>
       </div>
       <div class="etiketa-menyse">Menyja</div>
       <nav aria-label="Navigimi kryesor">
-        <button class="menyja aktive" type="button" data-pamja="pasqyra">
+        <button class="menyja vetem-shofer" type="button" data-pamja="gjej">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+          Gjej parking
+        </button>
+        <button class="menyja vetem-stafi" type="button" data-pamja="pasqyra">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
           Pasqyra
         </button>
@@ -57,9 +78,13 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg>
           Qëndrimet &amp; pagesat <span class="numeruesi fshehur" id="nr-per-pagese"></span>
         </button>
-        <button class="menyja vetem-stafi fshehur" type="button" data-pamja="statistikat">
+        <button class="menyja vetem-stafi" type="button" data-pamja="statistikat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
           Statistikat
+        </button>
+        <button class="menyja vetem-admin" type="button" data-pamja="administrimi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.9 2.7 2.6 3 5.2"/></svg>
+          Administrimi
         </button>
       </nav>
       <div class="karta-perdoruesit">
@@ -70,21 +95,26 @@
 
     <main class="permbajtja">
       <header class="koka">
-        <div><h1 id="titulli-faqes">Pasqyra</h1><p id="nentitulli-faqes">Gjendja e parkingut tani.</p></div>
+        <div><h1 id="titulli-faqes"></h1><p id="nentitulli-faqes"></p></div>
         <div class="drejtperdrejt">Sensorët aktivë</div>
       </header>
 
-      <!-- Pasqyra -->
-      <section class="pamja aktive" id="pasqyra" aria-labelledby="titulli-faqes">
-        <div class="treguesit">
-          <div class="treguesi lira"><div class="emertimi">Vende të lira</div><div class="vlera" id="t-lira">–</div><div class="shenim" id="t-lira-shenim"></div></div>
-          <div class="treguesi"><div class="emertimi" id="t-rez-emri">Rezervime aktive</div><div class="vlera" id="t-rez">–</div><div class="shenim" id="t-rez-shenim"></div></div>
-          <div class="treguesi"><div class="emertimi">Makina në parking</div><div class="vlera" id="t-brenda">–</div><div class="shenim" id="t-brenda-shenim"></div></div>
-          <div class="treguesi"><div class="emertimi" id="t-pag-emri">Të paguara</div><div class="vlera" id="t-pag">–</div><div class="shenim" id="t-pag-shenim"></div></div>
-        </div>
+      <!-- Gjej parking (shoferi) -->
+      <section class="pamja" id="gjej" aria-labelledby="titulli-faqes">
+        <div class="banderola fshehur" id="parkimi-aktiv"></div>
 
-        <div class="parkingu">
-          <div class="koka-hartes"><h2>Harta e parkingut</h2>
+        <h2 class="hapi">Zgjidh lagjen</h2>
+        <div class="cipet" id="lagjet" role="group" aria-label="Lagjet"></div>
+
+        <h2 class="hapi">Zgjidh parkingun</h2>
+        <div class="kartat-parkingjeve" id="parkingjet-e-lagjes"></div>
+
+        <div class="parkingu fshehur" id="harta-e-shoferit">
+          <div class="koka-hartes">
+            <div>
+              <h2 id="titulli-hartes-shofer">Harta</h2>
+              <p class="adresa-hartes" id="adresa-hartes-shofer"></p>
+            </div>
             <ul class="legjenda">
               <li><span class="ngjyra"></span>I lirë</li>
               <li><span class="ngjyra rez"></span>I rezervuar</li>
@@ -92,124 +122,103 @@
               <li><span class="ngjyra prish"></span>Jashtë funksionit</li>
             </ul>
           </div>
-          <div class="harta" id="harta"></div>
-          <div class="poshte-hartes">
-            <div class="sensori">
-              <label><input type="checkbox" id="simulo"> Simulo sensorët</label>
-              <select id="veprimi-sensorit" aria-label="Çka ndodh kur klikon një vend" disabled>
-                <option value="levizja">Makina hyn ose del</option>
-                <option value="defekt" data-staf>Sensori prishet</option>
-                <option value="riparim" data-staf>Sensori rregullohet</option>
-              </select>
-              <p class="ndihma">Aktivizoje dhe kliko një vend: aty hyn një makinë, ose del nëse është e zënë.</p>
-            </div>
-          </div>
+          <div class="harta" id="harta-shofer"></div>
+          <p class="ndihma">Kliko një vend: e sheh a e ka rezervuar dikush, pastaj parko tani ose rezervoje për më vonë.</p>
+        </div>
+      </section>
+
+      <!-- Pasqyra (stafi) -->
+      <section class="pamja" id="pasqyra" aria-labelledby="titulli-faqes">
+        <div class="cipet" id="parkingjet-staf" role="group" aria-label="Parkingjet"></div>
+
+        <div class="treguesit">
+          <div class="treguesi lira"><div class="emertimi">Vende të lira</div><div class="vlera" id="t-lira">–</div><div class="shenim" id="t-lira-shenim"></div></div>
+          <div class="treguesi"><div class="emertimi">Të rezervuara</div><div class="vlera" id="t-rez">–</div><div class="shenim" id="t-rez-shenim"></div></div>
+          <div class="treguesi"><div class="emertimi">Makina brenda</div><div class="vlera" id="t-brenda">–</div><div class="shenim" id="t-brenda-shenim"></div></div>
+          <div class="treguesi"><div class="emertimi">Jashtë funksionit</div><div class="vlera" id="t-prish">–</div><div class="shenim" id="t-prish-shenim"></div></div>
         </div>
 
-        <div class="dy-kolona">
-          <section class="paneli">
-            <div class="koka-panelit"><h2 id="t-fundit-rez">Rezervimet e fundit</h2><button class="lidhje" type="button" data-shko="rezervimet">Shiko të gjitha</button></div>
-            <p></p>
-            <ul class="lista" id="pasqyra-rezervimet"></ul>
-          </section>
-          <section class="paneli">
-            <div class="koka-panelit"><h2>Qëndrimet e fundit</h2><button class="lidhje" type="button" data-shko="pagesat">Shiko të gjitha</button></div>
-            <p></p>
-            <ul class="lista" id="pasqyra-sesionet"></ul>
-          </section>
+        <div class="parkingu">
+          <div class="koka-hartes">
+            <div>
+              <h2 id="titulli-hartes">Harta e parkingut</h2>
+              <p class="adresa-hartes" id="adresa-hartes"></p>
+            </div>
+            <ul class="legjenda">
+              <li><span class="ngjyra"></span>I lirë</li>
+              <li><span class="ngjyra rez"></span>I rezervuar</li>
+              <li><span class="ngjyra zene"></span>I zënë</li>
+              <li><span class="ngjyra prish"></span>Jashtë funksionit</li>
+            </ul>
+          </div>
+          <div class="harta" id="harta-staf"></div>
+          <div class="poshte-hartes">
+            <p class="ndihma">Kliko një vend për ta ndryshuar: i zënë, i lirë, sensori i prishur, ose fshije.</p>
+            <button class="buton vije-erret vogel vetem-admin" type="button" id="shto-zone">+ Shto zonë</button>
+          </div>
         </div>
       </section>
 
       <!-- Rezervimet -->
       <section class="pamja" id="rezervimet" aria-labelledby="titulli-faqes">
-        <div class="dy-kolona" style="margin-top:0">
-          <section class="paneli" id="paneli-rezervimit">
-            <h2>Rezervo një vend</h2>
-            <p>Zgjidh kohën dhe zonën. Sistemi të cakton vendin e parë të lirë.</p>
-            <form class="fshehur" id="forma-automjetit">
-              <p class="bosh">Për të rezervuar, regjistro së pari makinën tënde.</p>
-              <div class="rresht">
-                <label class="fusha">Targa<input name="targa" placeholder="01-123-AB" required></label>
-                <label class="fusha">Marka<input name="marka" placeholder="VW"></label>
-                <label class="fusha">Modeli<input name="modeli" placeholder="Golf"></label>
-              </div>
-              <button class="buton" type="submit">Regjistro makinën</button>
-            </form>
-            <form class="fshehur" id="forma-rezervimit">
-              <div class="rresht">
-                <label class="fusha">Data<input name="dataRezervimit" type="date" required></label>
-                <label class="fusha">Nga ora<input name="oraFillimit" type="time" required></label>
-                <label class="fusha">Deri në<input name="oraMbarimit" type="time" required></label>
-              </div>
-              <div class="rresht">
-                <label class="fusha">Zona<select name="zonaId" id="zgjedh-zonen"><option value="">Cilado</option></select></label>
-                <label class="fusha">Lloji i vendit<select name="llojiVendit">
-                  <option value="">Cilido</option><option value="STANDARD">Standard</option>
-                  <option value="ELEKTRIK">Për makina elektrike</option><option value="AFTESI_TE_KUFIZUARA">Për persona me aftësi të kufizuara</option>
-                </select></label>
-              </div>
-              <button class="buton" type="submit">Rezervo vendin</button>
-            </form>
-            <p class="bosh fshehur" id="stafi-rezervim">Rezervimet i bëjnë shoferët. Këtu i sheh të gjitha.</p>
-          </section>
-          <section class="paneli">
-            <h2 id="t-lista-rezervimeve">Rezervimet e mia</h2>
-            <p>Nëse ka kolona, zgjidh sa do të vonohesh (deri në 2 orë), ose anuloje.</p>
-            <ul class="lista" id="lista-rezervimeve"></ul>
-          </section>
-        </div>
+        <section class="paneli vetem-shofer">
+          <h2>Rezervimet e mia</h2>
+          <p>Te sensori e skanon QR-në e rezervimit. Nëse ka kolona, zgjidh sa do të vonohesh (deri në 2 orë).</p>
+          <ul class="lista" id="lista-rezervimeve"></ul>
+        </section>
+        <section class="paneli vetem-stafi">
+          <div class="koka-panelit">
+            <h2>Të gjitha rezervimet</h2>
+            <select id="filtri-rezervimeve" aria-label="Filtro sipas statusit">
+              <option value="">Të gjitha</option>
+              <option value="AKTIV">Aktive</option>
+              <option value="NE_PERDORIM">Në përdorim</option>
+              <option value="PERFUNDUAR">Përfunduar</option>
+              <option value="ANULUAR">Anuluar</option>
+              <option value="SKADUAR">Skaduar</option>
+            </select>
+          </div>
+          <p>Kush rezervoi, në cilin vend, për cilën ditë dhe nga sa deri sa.</p>
+          <div class="tabela-mbeshtjellese"><table class="tabela" id="tabela-rezervimeve"></table></div>
+        </section>
       </section>
 
-      <!-- Qendrimet dhe pagesat -->
-      <section class="pamja" id="pagesat" aria-labelledby="titulli-faqes">
-        <div class="dy-kolona" style="margin-top:0">
-          <section class="paneli">
-            <h2>Qëndrimet</h2>
-            <p>Kur makina del, qëndrimi mbyllet dhe mund ta paguash.</p>
-            <ul class="lista" id="lista-sesioneve"></ul>
-          </section>
-          <section class="paneli vetem-stafi fshehur" id="seksioni-pagesave">
-            <h2>Pagesat</h2>
-            <p id="pershkrimi-pagesave">Pagesat e kryera dhe rimbursimet.</p>
-            <ul class="lista" id="lista-pagesave"></ul>
-          </section>
-        </div>
-      </section>
-      <!-- Statistikat (vetem per stafin) -->
-      <section class="pamja" id="statistikat" aria-labelledby="titulli-faqes">
-        <p class="koha" id="koha-pasqyres">Përditësohet vetë çdo 5 sekonda.</p>
-        <div class="shifrat" id="shifrat"></div>
-        <div class="rrjeta">
-          <section class="paneli" aria-labelledby="g-zonat">
-            <h2 id="g-zonat">Zënia sipas zonave</h2>
-            <p>Si janë ndarë vendet tani.</p>
-            <ul class="grafiku" id="grafiku-zonave"></ul>
-            <ul class="legjenda-e-celet">
-              <li><i class="c-lire"></i>Të lira</li><li><i class="c-rez"></i>Të rezervuara</li>
-              <li><i class="c-zene"></i>Të zëna</li><li><i class="c-prish"></i>Jashtë funksionit</li>
-            </ul>
-          </section>
-          <section class="paneli" aria-labelledby="g-rezervimet">
-            <h2 id="g-rezervimet">Rezervimet</h2>
-            <p>Çka ndodhi me rezervimet deri tani.</p>
-            <ul class="grafiku" id="grafiku-rezervimeve"></ul>
-          </section>
-          <section class="paneli" aria-labelledby="g-pagesat">
-            <h2 id="g-pagesat">Të ardhurat sipas mënyrës së pagesës</h2>
-            <p id="nentitulli-pagesave">Vetëm pagesat e kryera.</p>
-            <ul class="grafiku" id="grafiku-pagesave"></ul>
-          </section>
-          <section class="paneli" aria-labelledby="g-qendrimet">
-            <h2 id="g-qendrimet">Qëndrimet e fundit</h2>
-            <p id="qendrimi-mesatar">Kohëzgjatja dhe shuma e çdo qëndrimi.</p>
-            <ul class="lista" id="qendrimet-e-fundit"></ul>
-          </section>
-        </div>
+      <!-- Administrimi (vetem admini) -->
+      <section class="pamja" id="administrimi" aria-labelledby="titulli-faqes">
+        <section class="paneli">
+          <h2>Parkingjet</h2>
+          <p>Shto një parking të ri, ose fshije një ku s'ka asnjë makinë dhe asnjë rezervim.</p>
+          <div class="tabela-mbeshtjellese"><table class="tabela" id="tabela-parkingjeve"></table></div>
+          <form id="forma-parkingut" class="forma-admin">
+            <h3>Shto parking</h3>
+            <div class="rresht">
+              <label class="fusha">Emri<input name="emri" placeholder="Parkingu Arbëria" required></label>
+              <label class="fusha">Adresa<input name="adresa" placeholder="Rr. Ilir Konushevci" required></label>
+              <label class="fusha">Lagjja<input name="lagjja" placeholder="Arbëria" list="lista-lagjeve" required></label>
+              <label class="fusha">Kapaciteti<input name="kapaciteti" type="number" min="1" value="30" required></label>
+              <label class="fusha">Orari<input name="orari" placeholder="06:00-24:00"></label>
+            </div>
+            <datalist id="lista-lagjeve"></datalist>
+            <button class="buton" type="submit">Shto parkingun</button>
+          </form>
+        </section>
       </section>
     </main>
+
+    <!-- paneli anash djathtas: vendi, pagesa, QR, zona e re -->
+    <aside class="paneli-anash" id="paneli-anash" aria-labelledby="titulli-panelit" hidden>
+      <div class="koka-panelit-anash">
+        <h2 id="titulli-panelit">Vendi</h2>
+        <button type="button" class="mbyll" id="mbyll-panelin" aria-label="Mbyll panelin">×</button>
+      </div>
+      <div class="permbajtja-panelit" id="permbajtja-panelit"></div>
+    </aside>
   </div>
 
   <div class="njoftimi" id="njoftimi" role="status" aria-live="polite"></div>
+  <script src="qrcode-generator.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="baza.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

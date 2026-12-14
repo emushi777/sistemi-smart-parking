@@ -1,15 +1,12 @@
 'use strict';
-/**
- * Test i plote permes HTTP (kerkon `npm install`): kyqja - automjeti - rezervimi - sensori - pagesa
- * Kontrollon edhe autentifikimin dhe rolet ne shtresen e prezantimit
- */
+
 const test = require('node:test');
 const assert = require('node:assert');
 const Databaza = require('../src/data/Databaza');
 const { krijoAplikacionin } = require('../src/startup/app');
 const mbushMeTeDhena = require('../src/startup/seed');
 
-test('API: rrjedha e plote me autentifikim dhe role', async () => {
+test('API: rrjedha e plotë me autentifikim dhe role', async () => {
   Databaza.rivendosPerTeste();
   let tani = new Date('2026-12-07T08:00:00');
   const app = krijoAplikacionin({ now: () => new Date(tani), kohezgjatjaTokenMinuta: 24 * 60 });
@@ -27,7 +24,7 @@ test('API: rrjedha e plote me autentifikim dhe role', async () => {
   };
 
   try {
-    // Pa token - 401
+    // Pa token → 401
     assert.strictEqual((await thirr('GET', '/rezervimet')).status, 401);
 
     // Regjistrimi dhe kyqja
@@ -36,9 +33,9 @@ test('API: rrjedha e plote me autentifikim dhe role', async () => {
     assert.strictEqual(reg.trupi.fjalekalimi, undefined);
     assert.strictEqual((await thirr('POST', '/auth/kycu', { trupi: { email: 'era@test.com', fjalekalimi: 'gabim12345' } })).status, 401);
     const { token } = (await thirr('POST', '/auth/kycu', { trupi: { email: 'era@test.com', fjalekalimi: 'Fjalekalim1' } })).trupi;
-    assert.strictEqual((await thirr('GET', '/auth/une', { token })).trupi.email, 'era@test.com');
+    assert.strictEqual((await thirr('GET', '/auth/une', { token })).trupi.perdoruesi.email, 'era@test.com');
 
-    // Shoferi nuk mund te krijoje parking (vetem ADMIN) - 403
+    // Shoferi nuk mund te krijoje parking (vetem ADMIN) → 403
     assert.strictEqual((await thirr('POST', '/vendet/parkingjet', { token, trupi: { emri: 'X', adresa: 'Y', kapaciteti: 5 } })).status, 403);
 
     // Automjeti dhe rezervimi
@@ -52,7 +49,7 @@ test('API: rrjedha e plote me autentifikim dhe role', async () => {
     assert.strictEqual((await thirr('POST', `/rezervimet/${rez.trupi.id}/vonesa`, { token, trupi: { minuta: 30 } })).trupi.minutaVonese, 30);
     assert.strictEqual((await thirr('POST', `/rezervimet/${rez.trupi.id}/vonesa`, { token, trupi: { minuta: 150 } })).status, 400);
 
-    // Sensori: pa qeles - 401; me qeles - vendi zihet dhe lirohet
+    // Sensori: pa qeles → 401; me qeles → vendi zihet dhe lirohet
     assert.strictEqual((await thirr('POST', `/vendet/sensoret/${vendi.sensoriId}/lexime`, { trupi: { iZene: true } })).status, 401);
     tani = new Date('2026-12-07T09:05:00');
     await thirr('POST', `/vendet/sensoret/${vendi.sensoriId}/lexime`, { sensor: 'sensor-demo-key', trupi: { iZene: true } });
@@ -65,14 +62,16 @@ test('API: rrjedha e plote me autentifikim dhe role', async () => {
     assert.strictEqual(sesioni.gjendja, 'PERFUNDUAR');
     assert.strictEqual((await thirr('GET', `/pagesat/llogarit/${sesioni.id}`, { token })).trupi.shuma, 2);
 
-    // Kartela e refuzuar - 402, pastaj cash - 201
+    // Kartela e refuzuar → 402, pastaj cash → 201
     assert.strictEqual((await thirr('POST', '/pagesat', { token, trupi: { sesioniId: sesioni.id, metoda: 'KARTELE', katerShifratEFundit: '0000' } })).status, 402);
     const pagesa = await thirr('POST', '/pagesat', { token, trupi: { sesioniId: sesioni.id, metoda: 'CASH', shumaEDhene: 5 } });
     assert.strictEqual(pagesa.status, 201);
     assert.strictEqual(pagesa.trupi.statusi, 'E_KRYER');
 
-    // Shoferi nuk mund te listoje te gjitha pagesat (vetem stafi) - 403
-    assert.strictEqual((await thirr('GET', '/pagesat', { token })).status, 403);
+    // Shoferi i sheh vetem pagesat e veta
+    const teMiat = await thirr('GET', '/pagesat', { token });
+    assert.strictEqual(teMiat.status, 200);
+    assert.ok(teMiat.trupi.every((p) => p.sesioniId === sesioni.id));
     const admin = (await thirr('POST', '/auth/kycu', { trupi: { email: 'admin@smartparking.local', fjalekalimi: 'Admin12345' } })).trupi.token;
     assert.strictEqual((await thirr('GET', '/pagesat', { token: admin })).trupi.length, 1);
     assert.strictEqual((await thirr('GET', '/nuk-ekziston', { token: admin })).status, 404);

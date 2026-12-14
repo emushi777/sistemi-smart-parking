@@ -221,7 +221,7 @@ button {
   min-height: 100vh;
 }
 
-aside {
+.menyja-anash {
   position: sticky;
   top: 0;
   display: flex;
@@ -538,7 +538,11 @@ nav {
   cursor: default;
 }
 
-.simulim .vendi:not(:disabled):hover {
+.vendi {
+  cursor: pointer;
+}
+
+.vendi:not(:disabled):hover {
   box-shadow: inset 0 0 0 999px rgba(255,255,255,.07);
 }
 
@@ -855,149 +859,6 @@ nav {
   max-width: 720px;
 }
 
-.koha {
-  margin: -14px 0 18px;
-  color: var(--zbehte);
-  font-size: 13px;
-}
-
-.shifrat {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--kufi);
-  border-radius: 10px;
-  background: var(--leter);
-}
-
-.shifra {
-  padding: 20px 22px;
-  border-left: 1px solid var(--kufi);
-}
-
-.shifra:first-child {
-  border-left: 0;
-}
-
-.shifra .vlera {
-  font-size: clamp(28px, 3vw, 40px);
-  font-weight: 900;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-}
-
-.shifra .emri {
-  margin-top: 2px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.shifra .detaje {
-  color: var(--zbehte);
-  font-size: 13px;
-}
-
-.matesi {
-  height: 8px;
-  margin-top: 12px;
-  border-radius: 4px;
-  background: #e4e9ee;
-  overflow: hidden;
-}
-
-.matesi span {
-  display: block;
-  height: 100%;
-  background: var(--blu);
-}
-
-.rrjeta {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
-  margin-top: 22px;
-}
-
-.grafiku {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.grafiku li {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) 64px;
-  gap: 12px;
-  align-items: center;
-  font-size: 14px;
-}
-
-.grafiku .etiketa {
-  font-weight: 700;
-}
-
-.grafiku .sasia {
-  text-align: right;
-  color: var(--zbehte);
-  font-variant-numeric: tabular-nums;
-}
-
-.shiriti {
-  display: flex;
-  height: 22px;
-  border-radius: 4px;
-  background: #eef1f4;
-  overflow: hidden;
-}
-
-.shiriti span {
-  height: 100%;
-}
-
-.c-lire {
-  background: #8fd9ad;
-}
-
-.c-rez {
-  background: var(--verdhe);
-}
-
-.c-zene {
-  background: #6f7782;
-}
-
-.c-prish {
-  background: var(--kuqe);
-}
-
-.c-blu {
-  background: var(--blu);
-}
-
-.legjenda-e-celet {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--zbehte);
-  font-size: 13px;
-}
-
-.legjenda-e-celet li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.legjenda-e-celet i {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-}
-
 .njoftimi {
   position: fixed;
   left: 50%;
@@ -1034,7 +895,7 @@ nav {
   .aplikacioni {
     grid-template-columns: 1fr;
   }
-  aside {
+  .menyja-anash {
     position: static;
     height: auto;
     padding: 14px 16px;
@@ -1069,15 +930,6 @@ nav {
   .dy-kolona,
   .rrjeta {
     grid-template-columns: 1fr;
-  }
-  .shifrat {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .shifra:nth-child(3) {
-    border-left: 0;
-  }
-  .shifra:nth-child(n+3) {
-    border-top: 1px solid var(--kufi);
   }
   .zona {
     grid-template-columns: 1fr;
@@ -1118,9 +970,6 @@ nav {
   .vendi:nth-child(4n+1) {
     border-left: 3px solid var(--vija);
   }
-  .grafiku li {
-    grid-template-columns: 84px minmax(0, 1fr) 52px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1129,5 +978,493 @@ nav {
   }
   .njoftimi {
     transition: none;
+  }
+}
+/*  shtesat: zgjedhja e parkingut, paneli anash, tabelat, QR  */
+
+.hapi {
+  margin: 26px 0 12px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.hapi:first-of-type {
+  margin-top: 0;
+}
+
+.cipet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.hapi + .cipet {
+  margin-bottom: 0;
+}
+
+.cipi {
+  padding: 8px 14px;
+  border: 1px solid var(--kufi);
+  border-radius: 999px;
+  background: var(--leter);
+  font-weight: 700;
+}
+
+.cipi small {
+  margin-left: 4px;
+  color: var(--zbehte);
+  font-weight: 600;
+}
+
+.cipi:hover {
+  border-color: var(--blu);
+}
+
+.cipi.aktive {
+  border-color: var(--blu);
+  color: #fff;
+  background: var(--blu);
+}
+
+.cipi.aktive small {
+  color: #dbe6f7;
+}
+
+.kartat-parkingjeve {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.karta-parkingu {
+  display: grid;
+  gap: 4px;
+  padding: 18px 20px;
+  border: 1px solid var(--kufi);
+  border-radius: 10px;
+  background: var(--leter);
+  text-align: left;
+}
+
+.karta-parkingu:hover {
+  border-color: var(--blu);
+}
+
+.karta-parkingu.aktive {
+  border-color: var(--blu);
+  box-shadow: inset 0 0 0 2px var(--blu);
+}
+
+.karta-parkingu .emri {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.karta-parkingu .adresa {
+  color: var(--zbehte);
+  font-size: 13px;
+}
+
+.karta-parkingu .te-lira {
+  margin-top: 8px;
+  color: #1d7a45;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.karta-parkingu .te-lira.zero {
+  color: var(--kuqe);
+}
+
+.karta-parkingu .te-lira small {
+  color: var(--zbehte);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.karta-parkingu .zonat-e-lira {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.karta-parkingu .zonat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.zona-e-vogel {
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #1d7a45;
+  background: #ddf5e7;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.zona-e-vogel.plot {
+  color: #a22c25;
+  background: #fbe3e1;
+}
+
+.adresa-hartes {
+  margin: 2px 0 0;
+  color: #9aa1aa;
+  font-size: 13px;
+}
+
+.bosh-erret {
+  margin: 0;
+  color: #9aa1aa;
+}
+
+.harta {
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* vendi i zgjedhur: vija te nderprera si kur po e editon */
+.vendi.zgjedhur {
+  outline: 3px dashed var(--verdhe);
+  outline-offset: -8px;
+  box-shadow: inset 0 0 0 999px rgba(242,194,48,.10);
+}
+
+.vendi.shto-vend {
+  border-style: dashed;
+  color: #9aa1aa;
+  font-size: 30px;
+  font-weight: 300;
+}
+
+.vendi.shto-vend .nr {
+  font-size: 13px;
+}
+
+.vendi.shto-vend:hover {
+  color: var(--verdhe);
+}
+
+.buton.vije-erret {
+  color: var(--vija);
+  background: transparent;
+  border: 1px solid #555c66;
+}
+
+.buton.vije-erret:hover {
+  background: #353a41;
+}
+
+.buton:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* paneli anash djathtas */
+.paneli-anash {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 100%);
+  border-left: 1px solid var(--kufi);
+  background: var(--leter);
+  box-shadow: -12px 0 32px rgba(20,24,30,.16);
+}
+
+.paneli-anash[hidden] {
+  display: none;
+}
+
+body.me-panel .permbajtja {
+  padding-right: calc(400px + clamp(18px, 4vw, 48px));
+}
+
+.koka-panelit-anash {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--kufi);
+}
+
+.koka-panelit-anash h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.mbyll {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--kufi);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.permbajtja-panelit {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px 28px;
+  font-size: 14px;
+}
+
+.permbajtja-panelit h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.permbajtja-panelit .nen {
+  margin: 0 0 14px;
+  color: var(--zbehte);
+}
+
+.te-dhenat {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.te-dhenat dt {
+  color: var(--zbehte);
+}
+
+.te-dhenat dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.te-dhenat .gjendja {
+  margin-left: 0;
+}
+
+.lista-e-vogel {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-e-vogel li {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f4f7fa;
+}
+
+.paralajmerim {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--verdhe);
+  border-radius: 6px;
+  color: #5e4700;
+  background: #fff6d6;
+}
+
+.veprimet-panelit {
+  margin-top: 18px;
+}
+
+.rrjeta-veprimeve {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.forma-paneli {
+  margin-top: 18px;
+  padding-top: 4px;
+  border-top: 1px solid var(--kufi);
+}
+
+#v-fshi {
+  margin-top: 14px;
+}
+
+.ndihma-e-erret {
+  margin: 8px 0 0;
+  color: var(--zbehte);
+  font-size: 12px;
+}
+
+.kutia-qr {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 6px 0 14px;
+  padding: 16px;
+  border: 1px solid var(--kufi);
+  border-radius: 10px;
+}
+
+.qr {
+  width: 200px;
+  height: 200px;
+  image-rendering: pixelated;
+}
+
+.kutia-qr .kodi {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 4px;
+}
+
+/* banderola kur shoferi eshte i parkuar */
+.banderola {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--blu-erret);
+}
+
+.banderola strong {
+  display: block;
+  font-size: 17px;
+}
+
+.banderola span {
+  color: #dbe6f7;
+  font-size: 14px;
+}
+
+.banderola .buton {
+  color: var(--blu-erret);
+  background: #fff;
+}
+
+/* tabelat */
+.tabela-mbeshtjellese {
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabela th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--kufi);
+  color: var(--zbehte);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tabela td {
+  padding: 10px;
+  border-bottom: 1px solid var(--kufi);
+  vertical-align: top;
+}
+
+.tabela td.bosh {
+  padding: 18px 0;
+  color: var(--zbehte);
+}
+
+.tabela td.veprimi {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabela td.veprimi .buton + .buton {
+  margin-left: 6px;
+}
+
+.tabela .gjendja {
+  margin-left: 0;
+}
+
+.tabela tr.mund-klikohet {
+  cursor: pointer;
+}
+
+.tabela tr.mund-klikohet:hover,
+.tabela tr.hapur {
+  background: #f4f7fa;
+}
+
+.zbehte {
+  color: var(--zbehte);
+  font-weight: 400;
+}
+
+.pamja > .paneli + .paneli {
+  margin-top: 22px;
+}
+
+.forma-admin {
+  margin-top: 18px;
+  padding-top: 4px;
+  border-top: 1px solid var(--kufi);
+}
+
+.forma-admin h3 {
+  margin: 14px 0 10px;
+}
+
+.koka-panelit select {
+  padding: 6px 10px;
+  border: 1px solid var(--kufi);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.lista .vonesa {
+  padding: 5px 8px;
+  border: 1px solid var(--kufi);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.makina-regjistrimit {
+  margin: 4px 0 12px;
+  padding: 10px 12px 0;
+  border: 1px solid var(--kufi);
+  border-radius: 8px;
+}
+
+.makina-regjistrimit legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@media (max-width: 900px) {
+  body.me-panel .permbajtja {
+    padding-right: clamp(18px, 4vw, 48px);
+  }
+  .paneli-anash {
+    top: auto;
+    max-height: 80vh;
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--kufi);
+    border-radius: 14px 14px 0 0;
+  }
+  .rrjeta-veprimeve {
+    grid-template-columns: 1fr;
   }
 }
