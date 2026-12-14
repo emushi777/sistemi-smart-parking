@@ -96,3 +96,23 @@ test('Rezervimet: vonesa max 2 orë, jo pas mbarimit, vetëm nga shoferi i vet',
   const pronari = { id: iShkurter.perdoruesiId, roli: 'SHOFER' };
   assert.throws(() => s.rezervimetService.njoftoVonesen(pronari, iShkurter.id, 60), /pasi të mbarojë/);
 });
+
+test('Rezervimet: i njëjti vend rezervohet për dy kohë të ndryshme, por jo për kohë që përputhen', () => {
+  const s = sistemIRi();
+  const shoferi = shoferMeAutomjet(s);
+  const tjetri = shoferMeAutomjet(s);
+  const r1 = s.rezervimetService.krijoRezervimin(shoferi, { dataRezervimit: '2026-12-07', oraFillimit: '09:00', oraMbarimit: '10:00' });
+  assert.throws(() => s.rezervimetService.krijoRezervimin(tjetri, {
+    dataRezervimit: '2026-12-07', oraFillimit: '09:30', oraMbarimit: '11:00', vendiId: r1.vendiId,
+  }), /rezervuar nga 09:00 deri 10:00/);
+  const r2 = s.rezervimetService.krijoRezervimin(tjetri, {
+    dataRezervimit: '2026-12-07', oraFillimit: '10:00', oraMbarimit: '12:00', vendiId: r1.vendiId,
+  });
+  assert.strictEqual(r2.vendiId, r1.vendiId);
+
+  // kur anulohet i pari vendi mbetet i rezervuar per te dytin
+  s.rezervimetService.anuloRezervimin(shoferi, r1.id);
+  assert.strictEqual(s.vendetService.merrVendin(r1.vendiId).statusi, 'I_REZERVUAR');
+  s.rezervimetService.anuloRezervimin(tjetri, r2.id);
+  assert.strictEqual(s.vendetService.merrVendin(r1.vendiId).statusi, 'I_LIRE');
+});
