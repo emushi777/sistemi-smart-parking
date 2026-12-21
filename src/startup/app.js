@@ -14,6 +14,8 @@ const RezervimetController = require('../presentation/rezervimet/RezervimetContr
 const rezervimetRoutes = require('../presentation/rezervimet/rezervimetRoutes');
 const PagesatController = require('../presentation/pagesat/PagesatController');
 const pagesatRoutes = require('../presentation/pagesat/pagesatRoutes');
+const SesionetController = require('../presentation/sesionet/SesionetController');
+const sesionetRoutes = require('../presentation/sesionet/sesionetRoutes');
 
 function krijoAplikacionin(opsionet = {}) {
   const { servirWeb = false, ...opsionetKonfigurimit } = opsionet;
@@ -37,6 +39,7 @@ function krijoAplikacionin(opsionet = {}) {
   app.use('/api/auth', authRoutes(new AuthController(sherbimet.authService), kerkoKycjen));
   app.use('/api/vendet', vendetRoutes(new VendetController(sherbimet.vendetService), kerkoKycjen, kerkoSensorin));
   app.use('/api/rezervimet', rezervimetRoutes(rezervimetCtrl, kerkoKycjen));
+  app.use('/api/sesionet', sesionetRoutes(new SesionetController(sherbimet.sesionetService), kerkoKycjen, kerkoSensorin));
   app.use('/api/pagesat', pagesatRoutes(new PagesatController(sherbimet.pagesatService), kerkoKycjen));
   app.use((req, res) => res.status(404).json({ gabim: 'Rruga nuk ekziston' }));
   app.use(trajtoGabimet);

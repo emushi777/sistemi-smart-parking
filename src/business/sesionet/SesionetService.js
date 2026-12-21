@@ -1,83 +1,168 @@
 'use strict';
-/**
- * SesionetService: qëndrimi real i makinës në vend, nga hyrja deri te dalja.
- * Shërbimet e ofruara: merrSesionin, listoSesionet, regjistroPagesenESesionit (për Pagesat).
- * Shërbimet e kërkuara: SesionetRepository, RezervimetService (moduli Vendet & Rezervimet),
- */
-const { SesioniParkimit } = require('./SesioniParkimit');
+// Sesionet e parkimit: sa qendroi realisht nje makine ne vend, nga hyrja deri te dalja.
+// Sesioni hapet kur vendi zihet dhe mbyllet kur lirohet (ngjarjet vijne nga moduli Vendet, Observer).
+// Shoferi mund edhe te parkoje vete ("Parko tani") dhe te largohet ("Largohu") nga faqja.
+const { SesioniParkimit, GjendjaSesionit } = require('./SesioniParkimit');
 const NgjarjetBus = require('../shared/NgjarjetBus');
 const { Roli } = require('../autentifikimi/AuthService');
-const { GabimNukUGjet, GabimAutorizimi } = require('../shared/gabimet');
+const { GabimNukUGjet, GabimAutorizimi, GabimGjendjeje } = require('../shared/gabimet');
 
-const eshteStaf = (p) => p && [Roli.OPERATOR, Roli.ADMIN].includes(p.roli);
+// operatori dhe admini i shohin te gjitha sesionet
+function eshteStaf(perdoruesi) {
+  return perdoruesi && (perdoruesi.roli === Roli.OPERATOR || perdoruesi.roli === Roli.ADMIN);
+}
 
 class SesionetService {
-  constructor(sesionetRepository, rezervimetService, ngjarjetBus) {
+  constructor(sesionetRepository, rezervimetService, ngjarjetBus, vendetService, now) {
     this.repo = sesionetRepository;
+    this.now = now || function () { return new Date(); };
     this.rezervimetService = rezervimetService;
+    this.vendetService = vendetService;
 
-    // Observer: sensori i modulit Vendet hap dhe mbyll sesionet.
+    // kur vendi zihet hapet sesioni, kur lirohet mbyllet
     ngjarjetBus.abonohu(NgjarjetBus.NGJARJET.VENDI_U_ZU, (e) => this.kurVendiZihet(e));
     ngjarjetBus.abonohu(NgjarjetBus.NGJARJET.VENDI_U_LIRUA, (e) => this.kurVendiLirohet(e));
   }
 
   merrSesionin(perdoruesi, id) {
-    const s = this._pamja(this._ngarko(id));
+    const s = this.pamja(this.ngarko(id));
     if (perdoruesi && !eshteStaf(perdoruesi) && perdoruesi.id !== s.perdoruesiId) {
       throw new GabimAutorizimi('Nuk keni qasje në këtë të dhënë');
     }
     return s;
   }
 
-  /** Stafi i sheh të gjitha sesionet; shoferi vetëm ato të automjetit të vet. */
+  // stafi i sheh te gjitha sesionet, shoferi vetem ato te makines se vet
   listoSesionet(perdoruesi) {
-    if (eshteStaf(perdoruesi)) return this.repo.gjejSesionet().map((s) => this._pamja(SesioniParkimit.ngaRreshti(s)));
-    const a = this.rezervimetService.automjetiIPerdoruesit(perdoruesi.id);
-    if (!a) return [];
-    return this.repo.gjejSesionet({ automjetiId: a.id }).map((s) => this._pamja(SesioniParkimit.ngaRreshti(s)));
+    let rreshtat;
+    if (eshteStaf(perdoruesi)) {
+      rreshtat = this.repo.gjejSesionet();
+    } else {
+      const automjeti = this.rezervimetService.automjetiIPerdoruesit(perdoruesi.id);
+      if (!automjeti) return [];
+      rreshtat = this.repo.gjejSesionet({ automjetiId: automjeti.id });
+    }
+    return rreshtat.map((r) => this.pamja(SesioniParkimit.ngaRreshti(r)));
   }
 
-  /**
-   * Thirret nga PagesatService pasi pagesa kryhet me sukses.
-   * Para: sesioni është PERFUNDUAR. Pas: tarifaId dhe shumaTotale janë ruajtur (I_PAGUAR).
-   */
+  // ----- Shoferi parkon vete nga faqja -----
+
+  // "Parko tani": vendi duhet te jete i lire, ose i rezervuar nga ky shofer
+  parkoTani(perdoruesi, vendiId) {
+    const automjeti = this.rezervimetService.automjetiIPerdoruesit(perdoruesi.id);
+    if (!automjeti) {
+      throw new GabimGjendjeje('Regjistro së pari makinën tënde');
+    }
+    if (this.repo.gjejSesionet({ automjetiId: automjeti.id, hapur: true }).length > 0) {
+      throw new GabimGjendjeje('Makina jote është tashmë e parkuar');
+    }
+
+    const vendi = this.vendetService.merrVendin(vendiId);
+    if (vendi.statusi === 'I_REZERVUAR') {
+      // lejohet nese rezervimi eshte i yti, ose nese rezervimi i tjetrit fillon me vone
+      const r = this.rezervimetService.rezervimiAktivIVendit(vendi.id);
+      if (r && r.perdoruesiId !== perdoruesi.id) {
+        const fillimi = new Date(r.dataRezervimit + 'T' + r.oraFillimit + ':00');
+        if (fillimi.getTime() <= this.now().getTime()) {
+          throw new GabimGjendjeje('Vendi ' + vendi.numri + ' është i rezervuar nga dikush tjetër tani');
+        }
+      }
+    } else if (vendi.statusi !== 'I_LIRE') {
+      throw new GabimGjendjeje('Vendi ' + vendi.numri + ' nuk është i lirë');
+    }
+
+    this.vendetService.ndryshoZenien(vendi.id, true, automjeti.id);
+    const sesioni = this.repo.gjejSesionet({ vendiId: vendi.id, hapur: true })[0];
+    return this.pamja(SesioniParkimit.ngaRreshti(sesioni));
+  }
+
+  // "Largohu": vendi lirohet dhe sesioni mbyllet (pastaj paguhet)
+  largohu(perdoruesi, sesioniId) {
+    const s = this.ngarko(sesioniId);
+    const pamja = this.pamja(s);
+    if (pamja.perdoruesiId !== perdoruesi.id) {
+      throw new GabimAutorizimi('Ky nuk është qëndrimi yt');
+    }
+    if (s.gjendja() !== GjendjaSesionit.AKTIV) {
+      throw new GabimGjendjeje('Ke dalë tashmë nga ky vend');
+    }
+    this.vendetService.ndryshoZenien(s.vendiId, false, null);
+    return this.pamja(this.ngarko(sesioniId));
+  }
+
+  // thirret nga PagesatService pasi pagesa kalon
+  // Sensori e skanon QR-ne e rezervimit kur shoferi arrin.
+  // Nese kodi eshte per kete vend, vendi zihet dhe sesioni hapet vete (kurVendiZihet).
+  skanoQR(vendiId, kodi) {
+    const r = this.rezervimetService.gjejRezerviminMeKod(kodi);
+    if (r.vendiId !== Number(vendiId)) {
+      const vendi = this.vendetService.merrVendin(r.vendiId);
+      throw new GabimAutorizimi('Ky vend nuk është për ty. Vendi yt është ' + vendi.numri);
+    }
+    const automjeti = this.rezervimetService.automjetiIPerdoruesit(r.perdoruesiId);
+    this.vendetService.ndryshoZenien(r.vendiId, true, automjeti ? automjeti.id : null);
+    return { rezervimiId: r.id, vendiId: r.vendiId };
+  }
+
   regjistroPagesenESesionit(sesioniId, tarifaId, shuma) {
-    const s = this._ngarko(sesioniId);
+    const s = this.ngarko(sesioniId);
     s.regjistroPagesen(tarifaId, shuma);
-    return this._pamja(SesioniParkimit.ngaRreshti(this.repo.perditesoSesionin(s.id, s.neRreshte())));
+    const rreshti = this.repo.perditesoSesionin(s.id, s.neRreshte());
+    return this.pamja(SesioniParkimit.ngaRreshti(rreshti));
   }
 
-  // ---------- Vëzhguesit (Observer) ----------
+  // ----- Vezhguesit (Observer) -----
 
-  /** Makina hyri: hapet sesioni. Nëse vendi ishte i rezervuar, rezervimi lidhet me sesionin. */
-  kurVendiZihet({ vendiId, koha }) {
-    const r = this.rezervimetService.rezervimiAktivIVendit(vendiId);
-    const automjeti = r ? this.rezervimetService.automjetiIPerdoruesit(r.perdoruesiId) : null;
+  // makina hyri: hapet sesioni; nese vendi ishte i rezervuar, lidhet me rezervimin
+  kurVendiZihet(ngjarja) {
+    let r = this.rezervimetService.rezervimiAktivIVendit(ngjarja.vendiId);
+    let automjetiId = ngjarja.automjetiId || null;
+    // nese e dime cila makine hyri dhe rezervimi eshte i dikujt tjeter, sesioni nuk lidhet me te
+    if (r && automjetiId) {
+      const pronari = this.rezervimetService.automjetiIPerdoruesit(r.perdoruesiId);
+      if (!pronari || pronari.id !== automjetiId) r = null;
+    }
+    if (r) {
+      const automjeti = this.rezervimetService.automjetiIPerdoruesit(r.perdoruesiId);
+      if (automjeti) automjetiId = automjeti.id;
+    }
+
     const sesioni = this.repo.ruajSesionin(new SesioniParkimit({
-      vendiId, automjetiId: automjeti ? automjeti.id : null, rezervimiId: r ? r.id : null, hyrja: koha.toISOString(),
+      vendiId: ngjarja.vendiId,
+      automjetiId: automjetiId,
+      rezervimiId: r ? r.id : null,
+      hyrja: ngjarja.koha.toISOString(),
     }).neRreshte());
+
     if (r) this.rezervimetService.filloPerdorimin(r.id, sesioni.id);
   }
 
-  /** Makina doli: mbyllet sesioni i hapur i vendit dhe rezervimi i lidhur përfundon. */
-  kurVendiLirohet({ vendiId, koha }) {
-    const s = SesioniParkimit.ngaRreshti(this.repo.gjejSesionet({ vendiId, hapur: true })[0] || null);
+  // makina doli: mbyllet sesioni i hapur i vendit dhe rezervimi perfundon
+  kurVendiLirohet(ngjarja) {
+    const rreshti = this.repo.gjejSesionet({ vendiId: ngjarja.vendiId, hapur: true })[0] || null;
+    const s = SesioniParkimit.ngaRreshti(rreshti);
     if (!s) return;
-    s.mbyll(koha);
+    s.mbyll(ngjarja.koha);
     this.repo.perditesoSesionin(s.id, s.neRreshte());
     if (s.rezervimiId) this.rezervimetService.perfundoPerdorimin(s.rezervimiId);
   }
 
-  // ---------- Ndihmëse ----------
+  // ----- Ndihmese -----
 
-  _pamja(s) {
+  // sesioni bashke me gjendjen dhe pronarin e makines
+  pamja(s) {
     const automjeti = s.automjetiId ? this.rezervimetService.automjetiSipasId(s.automjetiId) : null;
-    return { ...s.neRreshte(), gjendja: s.gjendja(), perdoruesiId: automjeti ? automjeti.perdoruesiId : null };
+    const rreshti = s.neRreshte();
+    rreshti.gjendja = s.gjendja();
+    rreshti.perdoruesiId = automjeti ? automjeti.perdoruesiId : null;
+    return rreshti;
   }
 
-  _ngarko(id) {
+  ngarko(id) {
     const s = SesioniParkimit.ngaRreshti(this.repo.gjejSesionin(id));
-    if (!s) throw new GabimNukUGjet(`Sesioni ${id} nuk ekziston`);
+    if (!s) {
+      throw new GabimNukUGjet('Sesioni ' + id + ' nuk ekziston');
+    }
     return s;
   }
 }
