@@ -17,7 +17,7 @@ class PagesatController {
     });
     this.rimburso = trajto((req) => this.service.rimburso(Number(req.params.id)));
     this.merr = trajto((req) => this.service.merrPagesen(req.perdoruesi, Number(req.params.id)));
-    this.listo = trajto((req) => this.service.listoPagesat(req.query.statusi ? { statusi: req.query.statusi } : {}));
+    this.listo = trajto((req) => this.service.listoPagesatPer(req.perdoruesi, req.query.statusi ? { statusi: req.query.statusi } : {}));
   }
 }
 

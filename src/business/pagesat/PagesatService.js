@@ -1,5 +1,8 @@
 'use strict';
 /**
+ * Shtresa e biznesit — moduli SESIONET & PAGESAT (Anëtari C)
+ * PagesatService është fasada (Facade) e modulit.
+ *
  * Shërbimet e ofruara: vendosTarifen, merrTarifen, llogaritShumen, paguaj, rimburso,
  *   merrPagesen, listoPagesat.
  * Shërbimet e kërkuara: RezervimetService (merrSesionin, regjistroPagesenESesionit),
@@ -14,9 +17,9 @@ const { GabimValidimi, GabimNukUGjet, GabimGjendjeje } = require('../shared/gabi
 const pozitiv = (x) => typeof x === 'number' && x > 0;
 
 class PagesatService {
-  constructor(pagesatRepository, rezervimetService, vendetService, now = () => new Date()) {
+  constructor(pagesatRepository, sesionetService, vendetService, now = () => new Date()) {
     this.repo = pagesatRepository;
-    this.rezervimetService = rezervimetService;
+    this.sesionetService = sesionetService;
     this.vendetService = vendetService;
     this.now = now;
   }
@@ -52,7 +55,7 @@ class PagesatService {
    * Pas: kthen { sesioniId, minutat, shuma, pershkrimi, tarifaId }. Nuk ndryshon asgjë.
    */
   llogaritShumen(perdoruesi, sesioniId) {
-    const sesioni = this.rezervimetService.merrSesionin(perdoruesi, sesioniId);
+    const sesioni = this.sesionetService.merrSesionin(perdoruesi, sesioniId);
     if (sesioni.gjendja !== 'PERFUNDUAR') {
       throw new GabimGjendjeje(`Shuma llogaritet vetëm për sesion të përfunduar e të papaguar (gjendja: ${sesioni.gjendja})`);
     }
@@ -96,7 +99,7 @@ class PagesatService {
       pagesa.deshtoi(rezultati.mesazhi);
     }
     const ruajtur = this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte());
-    if (rezultati.sukses) this.rezervimetService.regjistroPagesenESesionit(sesioniId, llogaritja.tarifaId, llogaritja.shuma);
+    if (rezultati.sukses) this.sesionetService.regjistroPagesenESesionit(sesioniId, llogaritja.tarifaId, llogaritja.shuma);
     return { ...ruajtur, pershkrimi: llogaritja.pershkrimi, minutat: llogaritja.minutat };
   }
 
@@ -111,11 +114,19 @@ class PagesatService {
   merrPagesen(perdoruesi, pagesaId) {
     const p = this.repo.gjejPagesen(pagesaId);
     if (!p) throw new GabimNukUGjet(`Pagesa ${pagesaId} nuk ekziston`);
-    this.rezervimetService.merrSesionin(perdoruesi, p.sesioniId); // kontrollon qasjen
+    this.sesionetService.merrSesionin(perdoruesi, p.sesioniId); // kontrollon qasjen
     return p;
   }
 
   listoPagesat(filtri = {}) { return this.repo.gjejPagesat(filtri); }
+
+  // stafi i sheh te gjitha pagesat, shoferi vetem ato te qendrimeve te veta
+  listoPagesatPer(perdoruesi, filtri = {}) {
+    const pagesat = this.repo.gjejPagesat(filtri);
+    if (perdoruesi && (perdoruesi.roli === 'OPERATOR' || perdoruesi.roli === 'ADMIN')) return pagesat;
+    const sesionetEMia = this.sesionetService.listoSesionet(perdoruesi).map((s) => s.id);
+    return pagesat.filter((p) => sesionetEMia.includes(p.sesioniId));
+  }
 }
 
 module.exports = { PagesatService, StatusiPageses };
