@@ -60,6 +60,11 @@ class AuthService {
     return pastro(p);
   }
 
+  // lista e te gjithe perdoruesve per faqen e adminit (pa fjalekalime)
+  listoPerdoruesit() {
+    return this.repo.gjejTeGjithe().map(pastro);
+  }
+
   merrPerdoruesin(id) {
     const p = this.repo.gjejSipasId(id);
     if (!p) throw new GabimNukUGjet(`Përdoruesi ${id} nuk ekziston`);

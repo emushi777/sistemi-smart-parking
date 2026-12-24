@@ -8,7 +8,7 @@ test('Autentifikimi: regjistrimi ruan hash, jo fjalëkalimin, dhe nuk e kthen at
   const s = sistemIRi();
   const p = s.authService.regjistrohu({ emri: 'Ema', mbiemri: 'Limani', email: 'Ema@Test.com', fjalekalimi: 'Fjalekalim1' });
   assert.strictEqual(p.roli, 'SHOFER');
-  assert.strictEqual(p.email, 'Ema@Test.com');
+  assert.strictEqual(p.email, 'ema@test.com'); // email-i ruhet me shkronja te vogla
   assert.strictEqual(p.fjalekalimi, undefined);
   const ruajtur = s.db.gjejSipasId('perdoruesit', p.id).fjalekalimi;
   assert.notStrictEqual(ruajtur, 'Fjalekalim1');
@@ -44,4 +44,11 @@ test('Autentifikimi: token i ndryshuar ose i skaduar refuzohet', () => {
   assert.throws(() => ts.verifiko(`${payload}.x`), /pavlefshëm/);
   tani = new Date('2026-12-07T09:01:00');
   assert.throws(() => ts.verifiko(token), /skaduar/);
+});
+
+test('Autentifikimi: admini e sheh listën e përdoruesve pa fjalëkalime', () => {
+  const s = sistemIRi();
+  const lista = s.authService.listoPerdoruesit();
+  assert.ok(lista.length >= 2);
+  assert.ok(lista.every((p) => p.fjalekalimi === undefined));
 });

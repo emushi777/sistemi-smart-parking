@@ -9,5 +9,6 @@ module.exports = function authRoutes(kontrolluesi, kerkoKycjen) {
   router.post('/kycu', kontrolluesi.kycu);
   router.get('/une', kerkoKycjen, kontrolluesi.une);
   router.post('/stafi', kerkoKycjen, lejoRolet('ADMIN'), kontrolluesi.krijoStafin);
+  router.get('/perdoruesit', kerkoKycjen, lejoRolet('OPERATOR', 'ADMIN'), kontrolluesi.listo);
   return router;
 };
