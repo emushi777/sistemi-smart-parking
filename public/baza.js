@@ -199,7 +199,7 @@ async function thirr(metoda, url, te_dhenat, headers) {
 
 const titujt = {
   gjej: ['Gjej parking', 'Zgjidh lagjen, parkingun dhe vendin.'],
-  pasqyra: ['Pasqyra', 'Gjendja e parkingjeve tani. Kliko një vend për ta ndryshuar.'],
+  pasqyra: ['Parkingjet', 'Shiko gjendjen e parkingjeve tani. Kliko një vend për ta ndryshuar.'],
   rezervimet: ['Rezervimet', ''],
   pagesat: ['Qëndrimet & pagesat', ''],
   statistikat: ['Statistikat', 'Zënia, rezervimet dhe të ardhurat.'],
@@ -244,6 +244,10 @@ function hapFaqen(emri) {
 document.querySelectorAll('[data-pamja]').forEach(function (b) {
   b.onclick = function () { hapFaqen(b.dataset.pamja); };
 });
+
+merr('logo-kryesore').onclick = function () {
+  hapFaqen(eshteStaf() ? 'pasqyra' : 'gjej');
+};
 
 // ----- paneli anash (djathtas) -----
 
