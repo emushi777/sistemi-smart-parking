@@ -96,3 +96,14 @@ test('Pagesat: parapagimi lidhet me rezervimin dhe tarife mosparaqitjeje aplikoh
   assert.strictEqual(pagesaPasSkadimit.tarifaMosparaqitjes, 1);
   assert.strictEqual(s.rezervimetService.skadoMosparaqitjet().length, 0);
 });
+
+test('Pagesat: parapagimi cash shihet nga shoferi dhe konfirmohet nga admini', () => {
+  const s = sistemIRi();
+  const shoferi = shoferMeAutomjet(s);
+  const r = s.rezervimetService.krijoRezervimin(shoferi, {
+    dataRezervimit: '2026-12-07', oraFillimit: '09:00', oraMbarimit: '10:00', zonaId: s.demo.zonat[0].id,
+  });
+  const nePritje = s.pagesatService.paguajRezervimin(shoferi, r.id, 'CASH');
+  assert.strictEqual(s.pagesatService.listoPagesatPer(shoferi).some((p) => p.id === nePritje.id), true);
+  assert.strictEqual(s.pagesatService.konfirmoPagesen(nePritje.id).statusi, 'E_KRYER');
+});

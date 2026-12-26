@@ -198,7 +198,7 @@ class PagesatService {
     const pagesat = this.repo.gjejPagesat(filtri);
     if (perdoruesi && perdoruesi.roli === 'ADMIN') return pagesat;
     const sesionetEMia = this.sesionetService.listoSesionet(perdoruesi).map((s) => s.id);
-    return pagesat.filter((p) => sesionetEMia.includes(p.sesioniId));
+    return pagesat.filter((p) => p.perdoruesiId === perdoruesi.id || sesionetEMia.includes(p.sesioniId));
   }
 }
 
