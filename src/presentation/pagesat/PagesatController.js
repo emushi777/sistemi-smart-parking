@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Kthen kërkesat HTTP në thirrje të PagesatService.
+ * Kthen kerkesat HTTP ne thirrje te PagesatService
  */
 const { trajto } = require('../middleware/gabimet');
 
@@ -13,7 +13,7 @@ class PagesatController {
     this.paguaj = trajto((req, res) => {
       const { sesioniId, metoda, ...detajet } = req.body || {};
       const pagesa = this.service.paguaj(req.perdoruesi, Number(sesioniId), metoda, detajet);
-      res.status(pagesa.statusi === 'E_KRYER' ? 201 : 402).json(pagesa);
+      res.status(pagesa.statusi === 'E_KRYER' ? 201 : (pagesa.statusi === 'NE_PRITJE' ? 202 : 402)).json(pagesa);
     });
     this.paguajRezervimin = trajto((req, res) => {
       const { rezervimiId, metoda, ...detajet } = req.body || {};

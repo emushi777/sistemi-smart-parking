@@ -80,9 +80,9 @@ test('API: rrjedha e plotë me autentifikim dhe role', async () => {
     assert.strictEqual(sesioni.gjendja, 'PERFUNDUAR');
     assert.strictEqual((await thirr('GET', `/pagesat/llogarit/${sesioni.id}`, { token })).trupi.shuma, 2);
 
-    // Kartela e refuzuar → 402, pastaj cash → 201
+    // Kartela e refuzuar → 402, pastaj cash i simuluar → 201
     assert.strictEqual((await thirr('POST', '/pagesat', { token, trupi: { sesioniId: sesioni.id, metoda: 'KARTELE', katerShifratEFundit: '0000' } })).status, 402);
-    const pagesa = await thirr('POST', '/pagesat', { token, trupi: { sesioniId: sesioni.id, metoda: 'CASH', shumaEDhene: 5 } });
+    const pagesa = await thirr('POST', '/pagesat', { token, trupi: { sesioniId: sesioni.id, metoda: 'CASH' } });
     assert.strictEqual(pagesa.status, 201);
     assert.strictEqual(pagesa.trupi.statusi, 'E_KRYER');
 

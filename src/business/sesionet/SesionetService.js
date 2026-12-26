@@ -45,7 +45,7 @@ class SesionetService {
     return rreshtat.map((r) => this.pamja(SesioniParkimit.ngaRreshti(r)));
   }
 
-  // ----- Shoferi parkon vete nga faqja -----
+  //  Shoferi parkon vete nga faqja 
 
   // "Parko tani": vendi duhet te jete i lire, ose i rezervuar nga ky shofer
   parkoTani(perdoruesi, vendiId) {

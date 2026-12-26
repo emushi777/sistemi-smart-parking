@@ -164,6 +164,12 @@ class RezervimetService {
   merrRezervimin(perdoruesi, id) {
     const r = this.ngarkoRezervimin(id);
     this.lejoPronarinOseStafin(perdoruesi, r.perdoruesiId);
+    if (r.cmimi === null || r.cmimi === undefined || !Number.isFinite(Number(r.cmimi))) {
+      const cmimi = this.llogaritCmimin(r.fillimi(), r.mbarimi(), r.vendiId);
+      if (!Number.isFinite(Number(cmimi))) throw new GabimGjendjeje('Cmimi i rezervimit nuk mund te percaktohet');
+      r.cmimi = cmimi;
+      this.repo.perditesoRezervimin(r.id, { cmimi });
+    }
     return r.neRreshte();
   }
 
@@ -173,7 +179,13 @@ class RezervimetService {
     if (!eshteStaf(perdoruesi)) {
       f.perdoruesiId = perdoruesi.id;
     }
-    return this.repo.gjejRezervimet(f);
+    return this.repo.gjejRezervimet(f).map((rreshti) => {
+      if (rreshti.cmimi !== null && rreshti.cmimi !== undefined && Number.isFinite(Number(rreshti.cmimi))) return rreshti;
+      const r = Rezervimi.ngaRreshti(rreshti);
+      const cmimi = this.llogaritCmimin(r.fillimi(), r.mbarimi(), r.vendiId);
+      if (!Number.isFinite(Number(cmimi))) throw new GabimGjendjeje('Cmimi i rezervimit nuk mund te percaktohet');
+      return { ...rreshti, cmimi };
+    });
   }
 
   vendosPagesatService(pagesatService) { this.pagesatService = pagesatService; }

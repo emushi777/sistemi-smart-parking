@@ -42,6 +42,7 @@ class Rezervimi {
     this.arsyejaAnulimit = t.arsyejaAnulimit || null;
     this.minutaVonese = t.minutaVonese || 0;
     this.kodi = t.kodi || null;
+    this.cmimi = t.cmimi ?? null;
   }
 
   // krijon rezervimin nga rreshti i databazes
@@ -65,6 +66,7 @@ class Rezervimi {
       arsyejaAnulimit: this.arsyejaAnulimit,
       minutaVonese: this.minutaVonese,
       kodi: this.kodi,
+      cmimi: this.cmimi,
     };
   }
 

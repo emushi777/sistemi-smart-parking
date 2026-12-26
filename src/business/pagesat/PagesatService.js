@@ -52,6 +52,15 @@ class PagesatService {
 
   // ---------- Llogaritja dhe pagesa ----------
 
+  verifikoShumenEDorezuar(shuma, detajet = {}) {
+    const eDorezuar = detajet.shuma ?? detajet.shumaEDhene;
+    if (eDorezuar === undefined || eDorezuar === '') return;
+    const shumaNumerike = Number(eDorezuar);
+    if (!Number.isFinite(shumaNumerike) || Math.round(shumaNumerike * 100) !== Math.round(shuma * 100)) {
+      throw new GabimValidimi(`Shuma e pagesës duhet të jetë saktësisht ${shuma} €`);
+    }
+  }
+
   /**
    * Para: sesioni ekziston, kërkuesi ka qasje, sesioni është PERFUNDUAR; parkingu ka tarifë.
    * Pas: kthen { sesioniId, minutat, shuma, pershkrimi, tarifaId }. Nuk ndryshon asgjë.
@@ -80,16 +89,33 @@ class PagesatService {
    */
   paguaj(perdoruesi, sesioniId, metoda, detajet = {}) {
     const llogaritja = this.llogaritShumen(perdoruesi, sesioniId);
-    const procesori = ProcesoriPagesesFactory.krijo(metoda);
-
+    this.verifikoShumenEDorezuar(llogaritja.shuma, detajet);
+    const sesioni = this.sesionetService.merrSesionin(perdoruesi, sesioniId);
+    const parapagimi = sesioni.rezervimiId && this.repo.gjejPagesenERezervimit(sesioni.rezervimiId);
+    if (parapagimi && parapagimi.statusi === StatusiPageses.E_KRYER && llogaritja.shuma === 0) {
+      this.sesionetService.regjistroPagesenESesionit(sesioniId, llogaritja.tarifaId, llogaritja.shumaBruto);
+      return { ...parapagimi, pershkrimi: llogaritja.pershkrimi, minutat: llogaritja.minutat, shuma: 0, shumaBruto: llogaritja.shumaBruto, shumaPrepaguar: parapagimi.shuma };
+    }
     const ekzistuese = Pagesa.ngaRreshti(this.repo.gjejPagesenESesionit(sesioniId));
+    
     let pagesa;
     if (ekzistuese) {
-      ekzistuese.riprovo(metoda, llogaritja.shuma); // vetëm nga E_DESHTUAR; përndryshe GabimGjendjeje
+      if (ekzistuese.statusi === StatusiPageses.E_KRYER) return ekzistuese;
+      if (ekzistuese.statusi === StatusiPageses.E_DESHTUAR) ekzistuese.riprovo(metoda, llogaritja.shuma);
       pagesa = ekzistuese;
     } else {
       pagesa = new Pagesa(this.repo.ruajPagesen(new Pagesa({ sesioniId: Number(sesioniId), shuma: llogaritja.shuma, metoda }).neRreshte()));
     }
+
+    if (metoda === 'CASH') {
+      pagesa.metoda = metoda;
+      pagesa.shuma = llogaritja.shuma;
+      pagesa.kryej(`CASH-${Date.now()}`, `Pagesa Cash u simulua me sukses: ${llogaritja.shuma} €`, this.now());
+      this.sesionetService.regjistroPagesenESesionit(sesioniId, llogaritja.tarifaId, llogaritja.shuma);
+      return this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte());
+    }
+
+    const procesori = ProcesoriPagesesFactory.krijo(metoda);
 
     let rezultati;
     try {
@@ -116,6 +142,7 @@ class PagesatService {
     const ekzistuese = this.repo.gjejPagesenERezervimit(rezervimiId);
     if (ekzistuese && ekzistuese.statusi === StatusiPageses.E_KRYER) return ekzistuese;
     const automjeti = this.rezervimetService.automjetiSipasId(r.automjetiId);
+    this.verifikoShumenEDorezuar(r.cmimi, detajet);
     const pagesa = ekzistuese ? Pagesa.ngaRreshti(ekzistuese) : new Pagesa({
       rezervimiId: Number(rezervimiId), perdoruesiId: r.perdoruesiId, automjetiId: r.automjetiId,
       lloji: 'REZERVIM', shuma: r.cmimi, shumaFillestare: r.cmimi, metoda,
@@ -125,7 +152,7 @@ class PagesatService {
     if (metoda === 'CASH') {
       pagesa.metoda = metoda;
       pagesa.shuma = r.cmimi;
-      pagesa.statusi = StatusiPageses.NE_PRITJE;
+      pagesa.kryej(`CASH-${Date.now()}`, `Pagesa Cash u simulua me sukses: ${r.cmimi} €`, this.now());
       return pagesa.id ? this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte()) : this.repo.ruajPagesen(pagesa.neRreshte());
     }
     const procesori = ProcesoriPagesesFactory.krijo(metoda);
@@ -172,6 +199,7 @@ class PagesatService {
   konfirmoPagesen(pagesaId) {
     const pagesa = Pagesa.ngaRreshti(this.repo.gjejPagesen(pagesaId));
     if (!pagesa) throw new GabimNukUGjet(`Pagesa ${pagesaId} nuk ekziston`);
+    if (pagesa.metoda !== 'CASH') throw new GabimGjendjeje('Vetëm pagesat Cash mund të konfirmohen nga administratori');
     pagesa.kryej(`CASH-${Date.now()}`, 'Pagesa cash u konfirmua', this.now());
     return this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte());
   }

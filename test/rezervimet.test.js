@@ -14,6 +14,21 @@ test('Rezervimet: krijimi e rezervon vendin te moduli Vendet', () => {
   assert.strictEqual(s.vendetService.merrVendin(r.vendiId).statusi, 'I_REZERVUAR');
 });
 
+test('Rezervimet: cmimi i munguar rikuperohet nga tarifa dhe pagesa Cash perdor cmimin autoritativ', () => {
+  const s = sistemIRi();
+  const shoferi = shoferMeAutomjet(s);
+  const r = s.rezervimetService.krijoRezervimin(shoferi, {
+    dataRezervimit: '2026-12-07', oraFillimit: '09:00', oraMbarimit: '14:00', zonaId: s.demo.zonat[0].id,
+  });
+  s.db.perditeso('rezervimet', r.id, { cmimi: null });
+  const iRikuperuar = s.rezervimetService.merrRezervimin(shoferi, r.id);
+  assert.strictEqual(iRikuperuar.cmimi, 5);
+  const pagesa = s.pagesatService.paguajRezervimin(shoferi, r.id, 'CASH');
+  assert.strictEqual(pagesa.statusi, 'E_KRYER');
+  assert.strictEqual(pagesa.shuma, 5);
+  assert.strictEqual(s.db.gjejTeGjitha('pagesat').filter((p) => p.rezervimiId === r.id).length, 1);
+});
+
 test('Rezervimet: pa automjet të regjistruar nuk lejohet rezervimi; disa automjete për përdorues', () => {
   const s = sistemIRi();
   const p = s.authService.regjistrohu({ emri: 'Pa', mbiemri: 'Makine', email: 'pa@test.com', fjalekalimi: 'Fjalekalim1' });

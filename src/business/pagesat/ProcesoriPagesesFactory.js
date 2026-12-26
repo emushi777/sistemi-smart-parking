@@ -15,7 +15,7 @@ class ProcesoriPageses {
 class ProcesoriKartele extends ProcesoriPageses {
   proceso(shuma, detajet = {}) {
     if (!/^\d{4}$/.test(detajet.katerShifratEFundit || '')) {
-      throw new GabimValidimi('Për kartelë kërkohen 4 shifrat e fundit (katerShifratEFundit)');
+      throw new GabimValidimi('Ju lutemi, vendosni 4 shifrat e fundit të kartelës.');
     }
     // Simulim: kartela që mbaron me 0000 refuzohet nga banka.
     if (detajet.katerShifratEFundit === '0000') return { sukses: false, referenca: null, mesazhi: 'Kartela u refuzua nga banka' };
@@ -24,11 +24,8 @@ class ProcesoriKartele extends ProcesoriPageses {
 }
 
 class ProcesoriCash extends ProcesoriPageses {
-  proceso(shuma, detajet = {}) {
-    const dhene = Number(detajet.shumaEDhene);
-    if (Number.isNaN(dhene)) throw new GabimValidimi('Për pagesë cash kërkohet shumaEDhene');
-    if (dhene < shuma) return { sukses: false, referenca: null, mesazhi: `Shuma e dhënë (${dhene} €) nuk mjafton` };
-    return { sukses: true, referenca: `CASH-${Date.now()}`, mesazhi: `Kusuri: ${Math.round((dhene - shuma) * 100) / 100} €` };
+  proceso(shuma) {
+    return { sukses: true, referenca: `CASH-${Date.now()}`, mesazhi: `Pagesa Cash u simulua me sukses: ${shuma} €` };
   }
 }
 

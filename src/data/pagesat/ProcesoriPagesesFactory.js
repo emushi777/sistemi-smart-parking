@@ -24,11 +24,8 @@ class ProcesoriKartele extends ProcesoriPageses {
 }
 
 class ProcesoriCash extends ProcesoriPageses {
-  proceso(shuma, detajet = {}) {
-    const dhene = Number(detajet.shumaEDhene);
-    if (Number.isNaN(dhene)) throw new GabimValidimi('Për pagesë cash kërkohet shumaEDhene');
-    if (dhene < shuma) return { sukses: false, referenca: null, mesazhi: `Shuma e dhënë (${dhene} €) nuk mjafton` };
-    return { sukses: true, referenca: `CASH-${Date.now()}`, mesazhi: `Kusuri: ${Math.round((dhene - shuma) * 100) / 100} €` };
+  proceso(shuma) {
+    return { sukses: true, referenca: `CASH-${Date.now()}`, mesazhi: `Pagesa Cash u simulua me sukses: ${shuma} €` };
   }
 }
 
