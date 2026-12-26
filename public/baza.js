@@ -315,8 +315,8 @@ function qrSvg(teksti) {
 function numeruesit() {
   const aktive = rezervimet.filter(function (r) { return r.statusi === 'AKTIV'; }).length;
   const paPaguar = sesionet.filter(function (s) {
-    return s.gjendja === 'PERFUNDUAR' && (!eshteStaf() || s.perdoruesiId === null);
-  }).length;
+    return s.gjendja === 'PERFUNDUAR' && !pagesat.some(function (p) { return p.sesioniId === s.id && p.statusi === 'E_KRYER'; });
+  }).length + pagesat.filter(function (p) { return p.statusi === 'NE_PRITJE'; }).length;
   merr('nr-rezervimeve').textContent = aktive;
   merr('nr-rezervimeve').classList.toggle('fshehur', aktive === 0);
   merr('nr-per-pagese').textContent = paPaguar;

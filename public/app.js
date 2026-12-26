@@ -201,6 +201,10 @@ function shfaqAutomjetinPerRezervim() {
     '<label class="fusha">Lloji<select name="lloji"><option value="VETURE">Veturë</option><option value="XHIP">Xhip / SUV</option><option value="FURGON">Furgon</option><option value="ELEKTRIKE">Elektrike</option></select></label>' +
     '</div><button class="buton" type="submit">Ruaj makinën</button></form>';
 
+  paneli.innerHTML = '<h2>Automjetet e mia</h2><p>Zgjidh nje automjet te regjistruar ose shto nje automjet te ri.</p>' +
+    '<ul class="lista-e-vogel">' + automjetet.map(function (a) { return '<li><strong>' + pastro(a.targa) + '</strong> · ' + pastro(a.marka || '-') + ' · ' + pastro(a.modeli || '-') + ' · ' + pastro(a.ngjyra || '-') + ' · ' + pastro(a.lloji || '-') + '</li>'; }).join('') + '</ul>' +
+    '<form id="forma-automjetit-per-rezervim" class="forma-admin"><div class="rresht"><label class="fusha">Targa<input name="targa" placeholder="01-123-AB" required></label><label class="fusha">Marka<input name="marka"></label><label class="fusha">Modeli<input name="modeli"></label><label class="fusha">Ngjyra<input name="ngjyra"></label><label class="fusha">Lloji<select name="lloji"><option value="VETURE">Veture</option><option value="XHIP">Xhip / SUV</option><option value="FURGON">Furgon</option><option value="ELEKTRIKE">Elektrike</option></select></label></div><button class="buton" type="submit">Ruaj makine te re</button></form>';
+
   merr('forma-automjetit-per-rezervim').onsubmit = async function (event) {
     event.preventDefault();
     const forma = event.target;
@@ -248,6 +252,40 @@ function shfaqPagesat() {
   lista.innerHTML = pagesat.slice().reverse().map(function (p) {
     return '<li><span class="kryesor">' + (p.lloji === 'MOSPARAQITJE' ? 'Tarife mosparaqitjeje' : 'Rezervim / qendrim') + '</span> ' + tekstiGjendjes(p.statusi) + '<span class="dyte">' + euro(p.shuma || 0) + ' · ' + pastro(p.metoda || '') + '</span></li>';
   }).join('');
+}
+
+function shfaqPagesat() {
+  const listaQendrimeve = merr('lista-qendrimeve');
+  const listaPagesave = merr('lista-pagesave');
+  const titulli = merr('titulli-qendrimeve-pagesave');
+  if (!listaQendrimeve || !listaPagesave) return;
+  if (eshteAdmin() && titulli) titulli.textContent = 'Te gjitha pagesat';
+  const pagesaPerQendrim = (s) => pagesat.find((p) => p.sesioniId === s.id) || pagesat.find((p) => p.rezervimiId && p.rezervimiId === s.rezervimiId) || null;
+  const formatKoha = (v) => v ? new Date(v).toLocaleString('sq-AL') : '-';
+  const zgjatja = (s) => {
+    if (!s.hyrja) return '-';
+    const fundi = s.dalja ? new Date(s.dalja) : new Date();
+    return kohezgjatja(Math.max(0, Math.round((fundi - new Date(s.hyrja)) / 60000)));
+  };
+  listaQendrimeve.innerHTML = sesionet.length ? sesionet.slice().reverse().map((s) => {
+    const a = automjetiSipasId(s.automjetiId);
+    const p = pagesaPerQendrim(s);
+    const shuma = p && p.shuma !== undefined ? euro(p.shuma) : (s.shumaTotale !== null && s.shumaTotale !== undefined ? euro(s.shumaTotale) : '-');
+    return '<li><span class="kryesor">' + pastro(emriVendit(s.vendiId)) + '</span><span class="dyte">Targa: ' + pastro(a ? a.targa : '-') + ' · Hyrja: ' + formatKoha(s.hyrja) + ' · Dalja: ' + formatKoha(s.dalja) + ' · Kohezgjatja: ' + zgjatja(s) + ' · Shuma: ' + shuma + ' · Metoda: ' + pastro(p ? p.metoda : '-') + ' · Statusi: ' + (p ? tekstiGjendjes(p.statusi) : 'pa pagese') + '</span></li>';
+  }).join('') : '<li class="bosh">Nuk keni ende qendrime te regjistruara</li>';
+  listaPagesave.innerHTML = pagesat.length ? pagesat.slice().reverse().map((p) => {
+    const r = p.rezervimiId ? rezervimiSipasId(p.rezervimiId) : null;
+    const s = p.sesioniId ? sesionet.find((x) => x.id === p.sesioniId) : null;
+    const a = automjetiSipasId(p.automjetiId || (r && r.automjetiId) || (s && s.automjetiId));
+    const pr = p.perdoruesiId ? perdoruesiSipasId(p.perdoruesiId) : null;
+    let lloji = p.lloji === 'MOSPARAQITJE' ? 'Tarife per mosparaqitje' : (p.lloji === 'REZERVIM' ? 'Pagese rezervimi' : 'Pagese qendrimi');
+    if (p.statusi === 'E_RIMBURSUAR' || p.rimbursimi) lloji = 'Rimbursim';
+    if (p.tarifaMosparaqitjes) lloji = 'Tarife per mosparaqitje';
+    const koha = p.dataPageses || (s && s.hyrja) || (r && r.dataRezervimit + ' ' + r.oraFillimit) || '-';
+    const konfirmo = eshteAdmin() && p.statusi === 'NE_PRITJE' ? '<button class="buton vogel" data-konfirmo-pagesen="' + p.id + '">Konfirmo Cash</button>' : '';
+    return '<li><span class="kryesor">' + lloji + '</span> ' + tekstiGjendjes(p.statusi) + '<span class="dyte">' + (eshteAdmin() ? pastro(pr ? pr.emri + ' ' + pr.mbiemri : '-') + ' · ' : '') + 'Targa: ' + pastro(a ? a.targa : '-') + ' · Vendi: ' + pastro(s || r ? emriVendit((s || r).vendiId) : '-') + ' · Data/Ora: ' + pastro(koha) + ' · Shuma: ' + (p.shuma === undefined ? '-' : euro(p.shuma)) + ' · Metoda: ' + pastro(p.metoda || '-') + ' ' + konfirmo + '</span></li>';
+  }).join('') : '<li class="bosh">Nuk keni ende pagesa te regjistruara</li>';
+  listaPagesave.querySelectorAll('[data-konfirmo-pagesen]').forEach((b) => { b.onclick = async function () { try { await thirr('POST', '/pagesat/' + b.dataset.konfirmoPagesen + '/konfirmo'); mesazh('Pagesa Cash u konfirmua.'); await rifresko(); } catch (err) { mesazh(err.message, true); } }; });
 }
 
 function mbivendosenOrari(fillimi, mbarimi, fillimiTjeter, mbarimiTjeter) {
