@@ -7,6 +7,7 @@ module.exports = {
   celesatESensoreve: (process.env.SENSOR_KEYS || 'sensor-demo-key').split(','),
   rezervimet: { minutaTolerance: 15, maksOre: 12, maksDitePerpara: 7 },
   kontrolliSkadimitSekonda: 60,
+  tarifaMosparaqitjesOre: 1,
   administratori: {
     emri: 'Admin', mbiemri: 'Smart Parking',
     email: process.env.ADMIN_EMAIL || 'admin@smartparking.local',

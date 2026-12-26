@@ -15,7 +15,7 @@ const SesionetService = require('../business/sesionet/SesionetService');
 const { PagesatService } = require('../business/pagesat/PagesatService');
 
 function konfiguro({
-  skedariIDhenave = null, sekretiToken, kohezgjatjaTokenMinuta = 120, now = () => new Date(), opsionetRezervimeve = {},
+  skedariIDhenave = null, sekretiToken, kohezgjatjaTokenMinuta = 120, now = () => new Date(), opsionetRezervimeve = {}, opsionetPagesash = {},
 } = {}) {
   // Shtresa e të dhënave
   const db = Databaza.merrInstancen(skedariIDhenave);
@@ -31,7 +31,8 @@ function konfiguro({
   const vendetService = new VendetService(vendetRepo, bus, now);
   const rezervimetService = new RezervimetService(rezervimetRepo, vendetService, bus, now, opsionetRezervimeve);
   const sesionetService = new SesionetService(sesionetRepo, rezervimetService, bus, vendetService, now);
-  const pagesatService = new PagesatService(pagesatRepo, sesionetService, vendetService, now);
+  const pagesatService = new PagesatService(pagesatRepo, sesionetService, vendetService, now, rezervimetService, opsionetPagesash);
+  rezervimetService.vendosPagesatService(pagesatService);
 
   return {
     db, bus, authService, vendetService, rezervimetService, sesionetService, pagesatService,

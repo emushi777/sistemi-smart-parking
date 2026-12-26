@@ -24,6 +24,7 @@ function krijoAplikacionin(opsionet = {}) {
     sekretiToken: config.sekretiToken,
     kohezgjatjaTokenMinuta: config.kohezgjatjaTokenMinuta,
     opsionetRezervimeve: config.rezervimet,
+    opsionetPagesash: { tarifaMosparaqitjesOre: config.tarifaMosparaqitjesOre },
     ...opsionetKonfigurimit,
   });
   sherbimet.authService.migroRolinOperatorNeShofer();
