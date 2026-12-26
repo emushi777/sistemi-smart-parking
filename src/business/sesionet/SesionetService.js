@@ -38,9 +38,9 @@ class SesionetService {
     if (eshteStaf(perdoruesi)) {
       rreshtat = this.repo.gjejSesionet();
     } else {
-      const automjeti = this.rezervimetService.automjetiIPerdoruesit(perdoruesi.id);
-      if (!automjeti) return [];
-      rreshtat = this.repo.gjejSesionet({ automjetiId: automjeti.id });
+      const automjetet = this.rezervimetService.listoAutomjetetPer(perdoruesi);
+      const ids = automjetet.map((a) => a.id);
+      rreshtat = this.repo.gjejSesionet().filter((s) => ids.includes(s.automjetiId));
     }
     return rreshtat.map((r) => this.pamja(SesioniParkimit.ngaRreshti(r)));
   }
@@ -49,11 +49,11 @@ class SesionetService {
 
   // "Parko tani": vendi duhet te jete i lire, ose i rezervuar nga ky shofer
   parkoTani(perdoruesi, vendiId) {
-    const automjeti = this.rezervimetService.automjetiIPerdoruesit(perdoruesi.id);
-    if (!automjeti) {
+    const automjetet = this.rezervimetService.listoAutomjetetPer(perdoruesi);
+    if (automjetet.length === 0) {
       throw new GabimGjendjeje('Regjistro së pari makinën tënde');
     }
-    if (this.repo.gjejSesionet({ automjetiId: automjeti.id, hapur: true }).length > 0) {
+    if (this.repo.gjejSesionet({ hapur: true }).some((s) => automjetet.some((a) => a.id === s.automjetiId))) {
       throw new GabimGjendjeje('Makina jote është tashmë e parkuar');
     }
 
@@ -71,7 +71,7 @@ class SesionetService {
       throw new GabimGjendjeje('Vendi ' + vendi.numri + ' nuk është i lirë');
     }
 
-    this.vendetService.ndryshoZenien(vendi.id, true, automjeti.id);
+    this.vendetService.ndryshoZenien(vendi.id, true, automjetet.length === 1 ? automjetet[0].id : null);
     const sesioni = this.repo.gjejSesionet({ vendiId: vendi.id, hapur: true })[0];
     return this.pamja(SesioniParkimit.ngaRreshti(sesioni));
   }
@@ -99,7 +99,7 @@ class SesionetService {
       const vendi = this.vendetService.merrVendin(r.vendiId);
       throw new GabimAutorizimi('Ky vend nuk është për ty. Vendi yt është ' + vendi.numri);
     }
-    const automjeti = this.rezervimetService.automjetiIPerdoruesit(r.perdoruesiId);
+    const automjeti = r.automjetiId ? this.rezervimetService.automjetiSipasId(r.automjetiId) : null;
     this.vendetService.ndryshoZenien(r.vendiId, true, automjeti ? automjeti.id : null);
     return { rezervimiId: r.id, vendiId: r.vendiId };
   }
@@ -123,8 +123,7 @@ class SesionetService {
       if (!pronari || pronari.id !== automjetiId) r = null;
     }
     if (r) {
-      const automjeti = this.rezervimetService.automjetiIPerdoruesit(r.perdoruesiId);
-      if (automjeti) automjetiId = automjeti.id;
+      if (r.automjetiId) automjetiId = r.automjetiId;
     }
 
     const sesioni = this.repo.ruajSesionin(new SesioniParkimit({

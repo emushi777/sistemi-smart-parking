@@ -25,6 +25,7 @@ class RezervimetService {
     this.vendetService = vendetService;
     this.now = now || function () { return new Date(); };
     this.opsionet = Object.assign({}, PARAZGJEDHJET, opsionet);
+    this.pagesatService = null;
 
     // kur prishet sensori i nje vendi te rezervuar, rezervimi kalon ne vend tjeter
     ngjarjetBus.abonohu(NgjarjetBus.NGJARJET.VENDI_JASHTE_FUNKSIONIT, (e) => this.kurVendiDelJashteFunksionit(e));
@@ -39,12 +40,9 @@ class RezervimetService {
     if (!te_dhenat.targa) {
       throw new GabimValidimi('Targa është e detyrueshme');
     }
-    if (this.repo.gjejAutomjetinEPerdoruesit(perdoruesi.id)) {
-      throw new GabimGjendjeje('Ky përdorues ka tashmë një automjet të regjistruar');
-    }
     const targa = String(te_dhenat.targa).toUpperCase().trim();
     if (this.repo.gjejAutomjetinSipasTarges(targa)) {
-      throw new GabimGjendjeje('Targa ' + targa + ' është e regjistruar');
+      throw new GabimGjendjeje('Automjeti me k\u00ebto targa \u00ebsht\u00eb tashm\u00eb i regjistruar.');
     }
     return this.repo.ruajAutomjetin({
       perdoruesiId: perdoruesi.id,
@@ -64,10 +62,26 @@ class RezervimetService {
     return automjeti;
   }
 
+  listoAutomjetetPer(perdoruesi) {
+    return this.repo.gjejAutomjetetEPerdoruesit(perdoruesi.id);
+  }
+
+  gjejAutomjetinPerRezervim(perdoruesi, automjetiId) {
+    const lista = this.repo.gjejAutomjetetEPerdoruesit(perdoruesi.id);
+    if (automjetiId !== undefined && automjetiId !== null) {
+      const automjeti = lista.find((a) => a.id === Number(automjetiId));
+      if (!automjeti) throw new GabimAutorizimi('Ky automjet nuk i perket llogarise tuaj');
+      return automjeti;
+    }
+    if (lista.length === 1) return lista[0];
+    if (lista.length === 0) throw new GabimNukUGjet('Nuk keni automjet te regjistruar');
+    throw new GabimValidimi('Zgjidhni automjetin per rezervim');
+  }
+
   //Rezervimet 
 
   krijoRezervimin(perdoruesi, te_dhenat) {
-    this.merrAutomjetin(perdoruesi); // pa automjet nuk mund te rezervosh
+    const automjeti = this.gjejAutomjetinPerRezervim(perdoruesi, te_dhenat.automjetiId);
 
     const fillimi = neDate(te_dhenat.dataRezervimit, te_dhenat.oraFillimit);
     const mbarimi = neDate(te_dhenat.dataRezervimit, te_dhenat.oraMbarimit);
@@ -97,11 +111,12 @@ class RezervimetService {
         }
       }
     } else {
-      vendi = this.vendetService.gjejVendTeLire({
-        parkinguId: te_dhenat.parkinguId,
-        zonaId: te_dhenat.zonaId,
-        lloji: te_dhenat.llojiVendit,
-      });
+      const kandidatet = this.vendetService.listoVendet({ zonaId: te_dhenat.zonaId, lloji: te_dhenat.llojiVendit })
+        .filter((v) => v.statusi !== 'JASHTE_FUNKSIONIT' && v.statusi !== 'I_ZENE');
+      vendi = kandidatet.find((kandidat) => {
+        if (te_dhenat.parkinguId && this.vendetService.merrParkinguneVendit(kandidat.id).id !== Number(te_dhenat.parkinguId)) return false;
+        return !this.rezervimetEHapuraTeVendit(kandidat.id).some((rreshti) => Rezervimi.ngaRreshti(rreshti).mbivendoset(fillimi, mbarimi));
+      }) || null;
       if (!vendi) {
         throw new GabimGjendjeje('Nuk ka vend të lirë që përputhet me kërkesën');
       }
@@ -112,13 +127,27 @@ class RezervimetService {
 
     const rezervimi = new Rezervimi({
       perdoruesiId: perdoruesi.id,
+      automjetiId: automjeti.id,
       vendiId: vendi.id,
       dataRezervimit: te_dhenat.dataRezervimit,
       oraFillimit: te_dhenat.oraFillimit,
       oraMbarimit: te_dhenat.oraMbarimit,
       kodi: this.kodiIRi(),
+      cmimi: this.llogaritCmimin(fillimi, mbarimi, vendi.id),
     });
     return this.repo.ruajRezervimin(rezervimi.neRreshte());
+  }
+
+  cmimiRezervimi(perdoruesi, te_dhenat) {
+    const automjeti = this.gjejAutomjetinPerRezervim(perdoruesi, te_dhenat.automjetiId);
+    const fillimi = neDate(te_dhenat.dataRezervimit, te_dhenat.oraFillimit);
+    const mbarimi = neDate(te_dhenat.dataRezervimit, te_dhenat.oraMbarimit);
+    this.kontrolloKohen(fillimi, mbarimi);
+    const vendi = this.vendetService.merrVendin(te_dhenat.vendiId);
+    if (this.rezervimetEHapuraTeVendit(vendi.id).some((r) => Rezervimi.ngaRreshti(r).mbivendoset(fillimi, mbarimi))) {
+      throw new GabimGjendjeje('Nuk ka termine t\u00eb lira p\u00ebr intervalin e zgjedhur. Ju lutemi, zgjidhni nj\u00eb interval tjet\u00ebr kohor.');
+    }
+    return { automjetiId: automjeti.id, cmimi: this.llogaritCmimin(fillimi, mbarimi, vendi.id) };
   }
 
   // anulon rezervimin dhe e liron vendin
@@ -127,6 +156,7 @@ class RezervimetService {
     this.lejoPronarinOseStafin(perdoruesi, r.perdoruesiId);
     r.anulo(arsyeja);
     const rreshti = this.repo.perditesoRezervimin(r.id, r.neRreshte());
+    if (this.pagesatService) this.pagesatService.rimbursoRezervimin(r.id);
     this.liroNeseSKaTjeter(r.vendiId);
     return rreshti;
   }
@@ -144,6 +174,16 @@ class RezervimetService {
       f.perdoruesiId = perdoruesi.id;
     }
     return this.repo.gjejRezervimet(f);
+  }
+
+  vendosPagesatService(pagesatService) { this.pagesatService = pagesatService; }
+
+  llogaritCmimin(fillimi, mbarimi, vendiId) {
+    if (!this.pagesatService) return null;
+    const parkingu = this.vendetService.merrParkinguneVendit(vendiId);
+    const tarifa = this.pagesatService.merrTarifen(parkingu.id);
+    const oret = Math.ceil((mbarimi - fillimi) / 3600000);
+    return Math.min(oret * tarifa.cmimiPerOre, tarifa.cmimiDitor);
   }
 
   // shoferi njofton se do te vonohet  me se shumti 2 ore
@@ -188,6 +228,7 @@ class RezervimetService {
         r.skado();
         teSkaduara.push(this.repo.perditesoRezervimin(r.id, r.neRreshte()));
         this.liroNeseSKaTjeter(r.vendiId);
+        if (this.pagesatService) this.pagesatService.regjistroMosparaqitjen(r.id);
       }
     }
     return teSkaduara;

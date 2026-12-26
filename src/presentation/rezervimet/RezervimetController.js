@@ -15,12 +15,14 @@ class RezervimetController {
     this.merrAutomjetin = trajto((req) => {
       return this.service.merrAutomjetin(req.perdoruesi);
     });
+    this.listoAutomjetetPer = trajto((req) => this.service.listoAutomjetetPer(req.perdoruesi));
 
     // rezervimet
     this.krijo = trajto((req, res) => {
       const rezervimi = this.service.krijoRezervimin(req.perdoruesi, req.body || {});
       res.status(201).json(rezervimi);
     });
+    this.cmimi = trajto((req) => this.service.cmimiRezervimi(req.perdoruesi, req.body || {}));
 
     this.listo = trajto((req) => {
       const filtri = {};

@@ -32,6 +32,7 @@ class Rezervimi {
   constructor(t) {
     this.id = t.id;
     this.perdoruesiId = t.perdoruesiId;
+    this.automjetiId = t.automjetiId || null;
     this.vendiId = t.vendiId;
     this.dataRezervimit = t.dataRezervimit;
     this.oraFillimit = t.oraFillimit;
@@ -54,6 +55,7 @@ class Rezervimi {
     return {
       id: this.id,
       perdoruesiId: this.perdoruesiId,
+      automjetiId: this.automjetiId,
       vendiId: this.vendiId,
       dataRezervimit: this.dataRezervimit,
       oraFillimit: this.oraFillimit,

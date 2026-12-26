@@ -17,10 +17,13 @@ class RezervimetRepository {
   }
 
   gjejAutomjetinEPerdoruesit(perdoruesiId) {
-    const lista = this.db.gjejTeGjitha('automjetet', function (a) {
+    return this.gjejAutomjetetEPerdoruesit(perdoruesiId)[0] || null;
+  }
+
+  gjejAutomjetetEPerdoruesit(perdoruesiId) {
+    return this.db.gjejTeGjitha('automjetet', function (a) {
       return a.perdoruesiId === Number(perdoruesiId);
     });
-    return lista[0] || null;
   }
     gjejAutomjetet() {
     return this.db.gjejTeGjitha('automjetet');
@@ -53,6 +56,7 @@ class RezervimetRepository {
     return this.db.gjejTeGjitha('rezervimet', function (r) {
       if (f.perdoruesiId !== undefined && r.perdoruesiId !== Number(f.perdoruesiId)) return false;
       if (f.vendiId !== undefined && r.vendiId !== Number(f.vendiId)) return false;
+      if (f.automjetiId !== undefined && r.automjetiId !== Number(f.automjetiId)) return false;
       if (f.statusi !== undefined && r.statusi !== f.statusi) return false;
       if (f.kodi !== undefined && r.kodi !== f.kodi) return false;
       return true;

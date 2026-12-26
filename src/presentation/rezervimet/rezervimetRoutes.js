@@ -12,7 +12,9 @@ function rezervimetRoutes(kontrolluesi, kerkoKycjen) {
   // vetem shoferi ka automjet dhe krijon rezervime
   router.post('/automjeti', lejoRolet('SHOFER'), kontrolluesi.regjistroAutomjetin);
   router.get('/automjeti', lejoRolet('SHOFER'), kontrolluesi.merrAutomjetin);
+  router.get('/automjetet-e-mia', lejoRolet('SHOFER'), kontrolluesi.listoAutomjetetPer);
   router.post('/', lejoRolet('SHOFER'), kontrolluesi.krijo);
+  router.post('/cmimi', lejoRolet('SHOFER'), kontrolluesi.cmimi);
 
   // vetem admini i skadon rezervimet e vonuara
   router.post('/skado', lejoRolet('ADMIN'), kontrolluesi.skado);
