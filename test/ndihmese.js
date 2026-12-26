@@ -14,8 +14,8 @@ function sistemIRi(fillimi = '2026-12-07T08:00:00') {
   const s = konfiguro({ sekretiToken: 'sekret-per-testet-1234567890', now: ora.now });
   const demo = mbushMeTeDhena(s);
   const admin = s.authService.krijoStafin({ emri: 'Ada', mbiemri: 'Admin', email: 'ada@test.com', fjalekalimi: 'Admin12345' }, 'ADMIN');
-  const operator = s.authService.kycu({ email: 'operator@smartparking.local', fjalekalimi: 'Operator123' }).perdoruesi;
-  return { ...s, ora, demo, admin, operator };
+  const shoferDemo = s.authService.kycu({ email: 'shofer@smartparking.local', fjalekalimi: 'Shofer123' }).perdoruesi;
+  return { ...s, ora, demo, admin, shoferDemo };
 }
 
 let numeruesi = 0;

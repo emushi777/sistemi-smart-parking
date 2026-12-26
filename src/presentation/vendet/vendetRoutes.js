@@ -21,9 +21,9 @@ function vendetRoutes(kontrolluesi, kerkoKycjen, kerkoSensorin) {
   router.post('/zonat', lejoRolet('ADMIN'), kontrolluesi.krijoZonen);
   router.post('/', lejoRolet('ADMIN'), kontrolluesi.krijoVendin);
 
-  // operatori ose admini e raportojne defektin dhe riparimin e sensorit
-  router.post('/sensoret/:id/defekt', lejoRolet('OPERATOR', 'ADMIN'), kontrolluesi.raportoDefektin);
-  router.post('/sensoret/:id/riparim', lejoRolet('OPERATOR', 'ADMIN'), kontrolluesi.riparoSensorin);
+  // vetem admini i raporton defektet dhe riparimet e sensorit
+  router.post('/sensoret/:id/defekt', lejoRolet('ADMIN'), kontrolluesi.raportoDefektin);
+  router.post('/sensoret/:id/riparim', lejoRolet('ADMIN'), kontrolluesi.riparoSensorin);
 
   // leximi i vendeve
   router.get('/disponueshmeria', kontrolluesi.disponueshmeria);
@@ -31,7 +31,7 @@ function vendetRoutes(kontrolluesi, kerkoKycjen, kerkoSensorin) {
   router.get('/:id', kontrolluesi.merrVendin);
 
   // paneli i vendit stafi e ben te zene/te lire admini e ndryshon ose e fshin
-  router.post('/:id/zenia', lejoRolet('OPERATOR', 'ADMIN'), kontrolluesi.vendosZenien);
+  router.post('/:id/zenia', lejoRolet('ADMIN'), kontrolluesi.vendosZenien);
   router.patch('/:id', lejoRolet('ADMIN'), kontrolluesi.ndryshoVendin);
   router.delete('/:id', lejoRolet('ADMIN'), kontrolluesi.fshiVendin);
 

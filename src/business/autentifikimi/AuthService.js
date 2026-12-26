@@ -11,7 +11,7 @@ const {
   GabimValidimi, GabimAutentifikimi, GabimGjendjeje, GabimNukUGjet,
 } = require('../shared/gabimet');
 
-const Roli = Object.freeze({ SHOFER: 'SHOFER', OPERATOR: 'OPERATOR', ADMIN: 'ADMIN' });
+const Roli = Object.freeze({ SHOFER: 'SHOFER', ADMIN: 'ADMIN' });
 
 /** Heq fjalëkalimin para se përdoruesi të dalë nga ky modul. */
 const pastro = (p) => {
@@ -32,10 +32,29 @@ class AuthService {
    */
   regjistrohu(te_dhenat) { return this._krijo(te_dhenat, Roli.SHOFER); }
 
-  /** Vetëm ADMIN krijon llogari për stafin (OPERATOR ose ADMIN). */
+  /** Vetëm ADMIN mund të krijojë llogari ADMIN. */
   krijoStafin(te_dhenat, roli) {
-    if (![Roli.OPERATOR, Roli.ADMIN].includes(roli)) throw new GabimValidimi('Roli i stafit duhet të jetë OPERATOR ose ADMIN');
+    if (roli !== Roli.ADMIN) throw new GabimValidimi('Roli i stafit duhet të jetë ADMIN');
     return this._krijo(te_dhenat, roli);
+  }
+
+  migroRolinOperatorNeShofer() {
+    const perdoruesit = this.repo.gjejTeGjithe();
+    let teMigruar = 0;
+    for (const perdoruesi of perdoruesit) {
+      if (perdoruesi.roli !== 'OPERATOR') continue;
+      const ndryshimet = { roli: Roli.SHOFER };
+      if (perdoruesi.email === 'operator@smartparking.local') {
+        const shoferiDemo = this.repo.gjejSipasEmailit('shofer@smartparking.local');
+        if (!shoferiDemo || shoferiDemo.id === perdoruesi.id) {
+          ndryshimet.email = 'shofer@smartparking.local';
+          if (perdoruesi.emri === 'Operator') ndryshimet.emri = 'Shofer';
+        }
+      }
+      this.repo.perditeso(perdoruesi.id, ndryshimet);
+      teMigruar++;
+    }
+    return teMigruar;
   }
 
   /**

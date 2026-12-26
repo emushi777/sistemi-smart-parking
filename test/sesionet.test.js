@@ -33,7 +33,7 @@ test('Sesionet: makinë pa rezervim hap sesion pa automjet (vetëm stafi e sheh)
   const s = sistemIRi();
   const vendi = s.vendetService.listoVendet()[0];
   s.vendetService.regjistroLeximin(vendi.sensoriId, true);
-  const [sesioni] = s.sesionetService.listoSesionet(s.operator);
+  const [sesioni] = s.sesionetService.listoSesionet(s.admin);
   assert.strictEqual(sesioni.automjetiId, null);
   assert.strictEqual(sesioni.rezervimiId, null);
   assert.throws(() => s.sesionetService.merrSesionin(shoferMeAutomjet(s), sesioni.id), /qasje/);

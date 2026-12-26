@@ -1,7 +1,7 @@
 'use strict';
 // Kontrollon kush po e perdor sistemin
 // autentifiko: a je kyçur? 
-// lejoRolet: a ke rolin e duhur? (SHOFER, OPERATOR, ADMIN)
+// lejoRolet: a ke rolin e duhur? (SHOFER, ADMIN)
 // autentifikoSensorin: sensoret skyçen me fjalekalim, por dergojne çelesin "x-sensor-key"
 
 function autentifiko(authService) {

@@ -45,6 +45,24 @@ test('API: rrjedha e plotë me autentifikim dhe role', async () => {
     const vendi = (await thirr('GET', `/vendet/${rez.trupi.vendiId}`, { token })).trupi;
     assert.strictEqual(vendi.statusi, 'I_REZERVUAR');
 
+    // Llogaria demo ka rolin SHOFER dhe mund të rezervojë vetëm për vete.
+    const shoferDemo = (await thirr('POST', '/auth/kycu', { trupi: { email: 'shofer@smartparking.local', fjalekalimi: 'Shofer123' } })).trupi.token;
+    assert.strictEqual((await thirr('GET', '/auth/une', { token: shoferDemo })).trupi.perdoruesi.roli, 'SHOFER');
+    assert.strictEqual((await thirr('GET', '/auth/perdoruesit', { token: shoferDemo })).status, 403);
+    assert.strictEqual((await thirr('POST', '/rezervimet/automjeti', { token: shoferDemo, trupi: { targa: '02-123-AB' } })).status, 201);
+    const vendet = (await thirr('GET', '/vendet', { token: shoferDemo })).trupi.filter((v) => v.statusi === 'I_LIRE');
+    const rezervimiIShoferitDemo = await thirr('POST', '/rezervimet', {
+      token: shoferDemo,
+      trupi: { vendiId: vendet[0].id, dataRezervimit: '2026-12-07', oraFillimit: '09:00', oraMbarimit: '11:00' },
+    });
+    assert.strictEqual(rezervimiIShoferitDemo.status, 201);
+    const rezervimTjeter = await thirr('POST', '/rezervimet', {
+      token: shoferDemo,
+      trupi: { vendiId: vendet[1].id, dataRezervimit: '2026-12-07', oraFillimit: '09:00', oraMbarimit: '11:00' },
+    });
+    assert.strictEqual(rezervimTjeter.status, 409);
+    assert.match(rezervimTjeter.trupi.gabim, /tashmë rezervimin/);
+
     // Vonesa kur ka kolona: 30 min lejohet, mbi 2 ore jo
     assert.strictEqual((await thirr('POST', `/rezervimet/${rez.trupi.id}/vonesa`, { token, trupi: { minuta: 30 } })).trupi.minutaVonese, 30);
     assert.strictEqual((await thirr('POST', `/rezervimet/${rez.trupi.id}/vonesa`, { token, trupi: { minuta: 150 } })).status, 400);

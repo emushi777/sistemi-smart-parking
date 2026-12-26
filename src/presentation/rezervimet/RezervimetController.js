@@ -53,7 +53,7 @@ class RezervimetController {
       return this.service.listoAutomjetet();
     });
 
-    // operatori i skadon rezervimet ku shoferi nuk erdhi ne kohe
+    // admini i skadon rezervimet ku shoferi nuk erdhi ne kohe
     this.skado = trajto(() => {
       return { skaduan: this.service.skadoMosparaqitjet() };
     });

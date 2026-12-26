@@ -54,9 +54,12 @@ test('Rezervimet: vendi del jashtë funksionit → rezervimi kalon në vend tjet
 test('Rezervimet: validimet (ora, mbivendosja, e kaluara, mungesa e vendeve)', () => {
   const s = sistemIRi();
   const shoferi = shoferMeAutomjet(s);
-  rezervo(s, shoferi);
+  const rezervimi = rezervo(s, shoferi);
   assert.throws(() => rezervo(s, shoferi, { oraFillimit: '12:00', oraMbarimit: '11:00' }), /pas orës së fillimit/);
   assert.throws(() => rezervo(s, shoferi, { oraFillimit: '10:00', oraMbarimit: '12:00' }), /tashmë/);
+  const vendTjeter = s.vendetService.gjejVendTeLire({ zonaId: s.demo.zonat[0].id });
+  assert.notStrictEqual(vendTjeter.id, rezervimi.vendiId);
+  assert.throws(() => rezervo(s, shoferi, { vendiId: vendTjeter.id }), /tashmë rezervimin/);
   assert.throws(() => rezervo(s, shoferi, { dataRezervimit: '2026-12-06' }), /kaluarën/);
   assert.throws(() => rezervo(s, shoferi, { oraFillimit: '9:00' }), /OO:MM/);
 

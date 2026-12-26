@@ -705,6 +705,10 @@ nav {
   font-size: 12px;
 }
 
+.parkingu + .ndihma {
+  margin-top: 16px;
+}
+
 .dy-kolona {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1010,6 +1014,10 @@ nav {
   margin-bottom: 0;
 }
 
+#parkingjet-e-lagjes {
+  margin-bottom: 22px;
+}
+
 .cipi {
   padding: 8px 14px;
   border: 1px solid var(--kufi);
@@ -1283,6 +1291,10 @@ body.me-panel .permbajtja {
 
 .veprimet-panelit {
   margin-top: 18px;
+}
+
+.veprimet-panelit .buton + .buton {
+  margin-top: 8px;
 }
 
 .rrjeta-veprimeve {

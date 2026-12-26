@@ -40,11 +40,15 @@ function pastro(tekst) {
 }
 
 function eshteStaf() {
-  return perdoruesi && (perdoruesi.roli === 'OPERATOR' || perdoruesi.roli === 'ADMIN');
+  return perdoruesi && perdoruesi.roli === 'ADMIN';
 }
 
 function eshteAdmin() {
   return perdoruesi && perdoruesi.roli === 'ADMIN';
+}
+
+function mundTeRezervoje() {
+  return perdoruesi && perdoruesi.roli === 'SHOFER';
 }
 
 function dyShifra(n) {
@@ -213,11 +217,11 @@ function shfaqFaqen() {
   if (!kycur) return;
 
   merr('emri-perdoruesit').textContent = perdoruesi.emri + ' ' + perdoruesi.mbiemri;
-  const rolet = { SHOFER: 'Shofer', OPERATOR: 'Operator', ADMIN: 'Administrator' };
+  const rolet = { SHOFER: 'Shofer', ADMIN: 'Administrator' };
   merr('roli').textContent = rolet[perdoruesi.roli];
 
   // cka sheh secili rol
-  document.querySelectorAll('.vetem-shofer').forEach(function (el) { el.classList.toggle('fshehur', eshteStaf()); });
+  document.querySelectorAll('.vetem-shofer').forEach(function (el) { el.classList.toggle('fshehur', !mundTeRezervoje()); });
   document.querySelectorAll('.vetem-stafi').forEach(function (el) { el.classList.toggle('fshehur', !eshteStaf()); });
   document.querySelectorAll('.vetem-admin').forEach(function (el) { el.classList.toggle('fshehur', !eshteAdmin()); });
 
@@ -337,23 +341,33 @@ async function rifresko() {
       automjetet = await thirr('GET', '/rezervimet/automjetet');
       shfaqPasqyren();
       shfaqRezervimetPerStafin();
-      shfaqStatistikat();
+      if (typeof shfaqStatistikat === 'function') shfaqStatistikat();
       if (eshteAdmin()) {
         shfaqParkingjetPerAdminin();
         shfaqPerdoruesit();
+      } else if (mundTeRezervoje()) {
+        try {
+          automjetiIm = await thirr('GET', '/rezervimet/automjeti');
+        } catch (e) {
+          automjetiIm = null;
+          if (e.message !== 'Nuk keni automjet të regjistruar') mesazh(e.message, true);
+        }
+        shfaqPerShoferin();
+        shfaqRezervimetEMia();
       }
     } else {
       try {
         automjetiIm = await thirr('GET', '/rezervimet/automjeti');
       } catch (e) {
         automjetiIm = null;
+        if (e.message !== 'Nuk keni automjet të regjistruar') mesazh(e.message, true);
       }
       automjetet = automjetiIm ? [automjetiIm] : [];
       shfaqPerShoferin();
       shfaqRezervimetEMia();
     }
-    shfaqSesionet();
-    shfaqPagesat();
+    if (typeof shfaqSesionet === 'function') shfaqSesionet();
+    if (typeof shfaqPagesat === 'function') shfaqPagesat();
     numeruesit();
 
     // ruajme statuset per animacionin heren tjeter

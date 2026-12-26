@@ -123,7 +123,7 @@ class PagesatService {
   // stafi i sheh te gjitha pagesat, shoferi vetem ato te qendrimeve te veta
   listoPagesatPer(perdoruesi, filtri = {}) {
     const pagesat = this.repo.gjejPagesat(filtri);
-    if (perdoruesi && (perdoruesi.roli === 'OPERATOR' || perdoruesi.roli === 'ADMIN')) return pagesat;
+    if (perdoruesi && perdoruesi.roli === 'ADMIN') return pagesat;
     const sesionetEMia = this.sesionetService.listoSesionet(perdoruesi).map((s) => s.id);
     return pagesat.filter((p) => sesionetEMia.includes(p.sesioniId));
   }

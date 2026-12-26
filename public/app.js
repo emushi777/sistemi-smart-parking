@@ -121,9 +121,13 @@ function shfaqLagjet() {
   merr('lagjet').querySelectorAll('[data-lagjja]').forEach(function (b) {
     b.onclick = function () {
       lagjjaZgjedhur = b.dataset.lagjja;
-      parkinguShoferit = null;
+      const teLagjes = parkingjet.filter(function (p) { return (p.lagjja || 'Pa lagje') === lagjjaZgjedhur; });
+      const meVendeTeLira = teLagjes.find(function (p) { return permbledhjaEParkingut(p).lira > 0; });
+      const parkingu = meVendeTeLira || teLagjes[0];
+      parkinguShoferit = parkingu ? parkingu.id : null;
       mbyllPanelin();
       shfaqPerShoferin();
+      if (parkinguShoferit) merr('harta-e-shoferit').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
   });
 }
@@ -132,32 +136,32 @@ function shfaqParkingjetELagjes() {
   const teLagjes = parkingjet.filter(function (p) { return (p.lagjja || 'Pa lagje') === lagjjaZgjedhur; });
   if (teLagjes.length === 0) {
     merr('parkingjet-e-lagjes').innerHTML = '<p class="bosh">Në këtë lagje s\'ka ende parkingje.</p>';
+    parkinguShoferit = null;
     return;
   }
 
-  let html = '';
-  for (const p of teLagjes) {
-    const pm = permbledhjaEParkingut(p);
-    html += '<button type="button" class="karta-parkingu' + (p.id === parkinguShoferit ? ' aktive' : '') + '" data-parkingu="' + p.id + '">';
-    html += '<span class="emri">' + pastro(p.emri) + '</span>';
-    html += '<span class="adresa">' + pastro(p.adresa) + ' · ' + pastro(p.orari) + '</span>';
-    html += '<span class="te-lira' + (pm.lira === 0 ? ' zero' : '') + '">' + pm.lira + '<small> / ' + pm.gjithsej + ' vende të lira</small></span>';
-    html += '<span class="zonat-e-lira">' + pm.zonaMeVend + ' nga ' + pm.zonat.length + ' zona kanë vend të lirë</span>';
-    html += '<span class="zonat">';
-    for (const z of pm.zonat) {
-      html += '<span class="zona-e-vogel' + (z.teLira === 0 ? ' plot' : '') + '">' + pastro(z.zona) + ': ' + z.teLira + '</span>';
-    }
-    html += '</span></button>';
+  if (!teLagjes.some(function (p) { return p.id === parkinguShoferit; })) {
+    const meVendeTeLira = teLagjes.find(function (p) { return permbledhjaEParkingut(p).lira > 0; });
+    parkinguShoferit = (meVendeTeLira || teLagjes[0]).id;
   }
+
+  if (teLagjes.length === 1) {
+    merr('parkingjet-e-lagjes').innerHTML = '';
+    return;
+  }
+
+  let html = '<label class="fusha">Parkingu<select id="zgjedh-parkingun">';
+  for (const p of teLagjes) {
+    html += '<option value="' + p.id + '"' + (p.id === parkinguShoferit ? ' selected' : '') + '>' + pastro(p.emri) + '</option>';
+  }
+  html += '</select></label>';
   merr('parkingjet-e-lagjes').innerHTML = html;
-  merr('parkingjet-e-lagjes').querySelectorAll('[data-parkingu]').forEach(function (b) {
-    b.onclick = function () {
-      parkinguShoferit = Number(b.dataset.parkingu);
-      mbyllPanelin();
-      shfaqPerShoferin();
-      merr('harta-e-shoferit').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-  });
+  merr('zgjedh-parkingun').onchange = function () {
+    parkinguShoferit = Number(this.value);
+    mbyllPanelin();
+    shfaqPerShoferin();
+    merr('harta-e-shoferit').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 }
 
 function shfaqHartenEShoferit() {
@@ -170,10 +174,105 @@ function shfaqHartenEShoferit() {
 }
 
 function shfaqPerShoferin() {
+  shfaqAutomjetinPerRezervim();
   shfaqLagjet();
   shfaqParkingjetELagjes();
   shfaqHartenEShoferit();
-  shfaqParkiminAktiv();
+  if (typeof shfaqParkiminAktiv === 'function') shfaqParkiminAktiv();
+}
+
+function shfaqAutomjetinPerRezervim() {
+  const paneli = merr('automjeti-per-rezervim');
+  if (!mundTeRezervoje() || automjetiIm) {
+    paneli.classList.add('fshehur');
+    paneli.innerHTML = '';
+    return;
+  }
+
+  paneli.classList.remove('fshehur');
+  paneli.innerHTML = '<h2>Regjistro makinën për rezervim</h2>' +
+    '<p>Rezervimi lidhet me makinën e llogarisë tënde.</p>' +
+    '<form id="forma-automjetit-per-rezervim" class="forma-admin">' +
+    '<div class="rresht">' +
+    '<label class="fusha">Targa<input name="targa" placeholder="01-123-AB" required></label>' +
+    '<label class="fusha">Marka<input name="marka" placeholder="Volkswagen"></label>' +
+    '<label class="fusha">Modeli<input name="modeli" placeholder="Golf"></label>' +
+    '<label class="fusha">Ngjyra<input name="ngjyra" placeholder="E bardhë"></label>' +
+    '<label class="fusha">Lloji<select name="lloji"><option value="VETURE">Veturë</option><option value="XHIP">Xhip / SUV</option><option value="FURGON">Furgon</option><option value="ELEKTRIKE">Elektrike</option></select></label>' +
+    '</div><button class="buton" type="submit">Ruaj makinën</button></form>';
+
+  merr('forma-automjetit-per-rezervim').onsubmit = async function (event) {
+    event.preventDefault();
+    const forma = event.target;
+    try {
+      automjetiIm = await thirr('POST', '/rezervimet/automjeti', {
+        targa: forma.elements.targa.value,
+        marka: forma.elements.marka.value,
+        modeli: forma.elements.modeli.value,
+        ngjyra: forma.elements.ngjyra.value,
+        lloji: forma.elements.lloji.value,
+      });
+      automjetet = eshteStaf() ? automjetet.concat([automjetiIm]) : [automjetiIm];
+      mesazh('Makina u regjistrua. Tani mund të rezervosh parking.');
+      shfaqPerShoferin();
+    } catch (err) {
+      mesazh(err.message, true);
+    }
+  };
+}
+
+function mbivendosenOrari(fillimi, mbarimi, fillimiTjeter, mbarimiTjeter) {
+  return fillimi < mbarimiTjeter && fillimiTjeter < mbarimi;
+}
+
+function kontrolloIntervalinERezervimit(data, fillimi, mbarimi, rezervimetEVendit, tarifa) {
+  if (!data || !fillimi || !mbarimi || mbarimi <= fillimi) {
+    return { mesazhi: 'Zgjidh një interval të vlefshëm.', cmimi: null, iLire: false };
+  }
+
+  const minuta = function (koha) {
+    const pjese = koha.split(':').map(Number);
+    return pjese[0] * 60 + pjese[1];
+  };
+  const fillimiMinuta = minuta(fillimi);
+  const mbarimiMinuta = minuta(mbarimi);
+  const zgjatja = mbarimiMinuta - fillimiMinuta;
+  if (zgjatja > 12 * 60) {
+    return { mesazhi: 'Rezervimi nuk mund të jetë më i gjatë se 12 orë.', cmimi: null, iLire: false };
+  }
+
+  const rezervimiIZenes = rezervimetEVendit.find(function (r) {
+    return r.dataRezervimit === data && (r.statusi === 'AKTIV' || r.statusi === 'NE_PERDORIM') &&
+      mbivendosenOrari(fillimi, mbarimi, r.oraFillimit, r.oraMbarimit);
+  });
+  if (rezervimiIZenes) {
+    return { mesazhi: 'Nuk ka termine të lira për këtë vend në atë kohë. Zgjidh një interval tjetër kohor.', cmimi: null, iLire: false };
+  }
+
+  const rezervimiIm = rezervimet.find(function (r) {
+    return r.perdoruesiId === perdoruesi.id && (r.statusi === 'AKTIV' || r.statusi === 'NE_PERDORIM') &&
+      r.dataRezervimit === data && mbivendosenOrari(fillimi, mbarimi, r.oraFillimit, r.oraMbarimit);
+  });
+  if (rezervimiIm) {
+    return { mesazhi: 'Llogaria jote ka tashmë një rezervim në atë kohë. Zgjidh një interval tjetër kohor.', cmimi: null, iLire: false };
+  }
+
+  const oret = Math.ceil(zgjatja / 60);
+  const cmimi = Math.min(oret * tarifa.cmimiPerOre, tarifa.cmimiDitor);
+  return { mesazhi: 'Vendi është i lirë për këtë interval.', cmimi: cmimi, iLire: true };
+}
+
+function lidheButoninLargimit(butoni, sesioniId) {
+  dyKlikime(butoni, 'Kliko prapë për ta përfunduar', async function () {
+    try {
+      await thirr('POST', '/sesionet/' + sesioniId + '/largohu');
+      mesazh('Parkimi u përfundua. Pagesa llogaritet për kohën e qëndrimit.');
+      await rifresko();
+      mbyllPanelin();
+    } catch (err) {
+      mesazh(err.message, true);
+    }
+  });
 }
 
 // paneli kur shoferi klikon nje vend
@@ -191,13 +290,27 @@ async function hapVendinPerShoferin(vendiId) {
   }
 
   const p = parkinguIVendit(v);
+  let tarifa = null;
+  if (p && automjetiIm) {
+    try {
+      tarifa = await thirr('GET', '/pagesat/tarifat/' + p.id);
+    } catch (err) {
+      mesazh(err.message, true);
+    }
+  }
   const z = zonaSipasId(v.zonaId);
   const tani = new Date();
   const jamParkuar = sesionet.some(function (s) { return s.gjendja === 'AKTIV'; });
   const imi = rezervimetEVendit.find(function (r) { return r.eshteImi && r.statusi === 'AKTIV'; });
+  const rezervimiImNePerdorim = rezervimetEVendit.find(function (r) { return r.eshteImi && r.statusi === 'NE_PERDORIM'; });
+  const sesioniImNePerdorim = rezervimiImNePerdorim && sesionet.find(function (s) {
+    return s.gjendja === 'AKTIV' && s.rezervimiId === rezervimiImNePerdorim.id;
+  });
   const ityTjeter = rezervimetEVendit.filter(function (r) { return !r.eshteImi; });
   const iRadhes = ityTjeter.find(function (r) { return new Date(r.dataRezervimit + 'T' + r.oraFillimit) > tani; });
   const tjetriTani = ityTjeter.find(function (r) { return new Date(r.dataRezervimit + 'T' + r.oraFillimit) <= tani; });
+  const mundTeHapRezervimin = !imi && !rezervimiImNePerdorim && !jamParkuar &&
+    v.statusi !== 'JASHTE_FUNKSIONIT' && automjetiIm && tarifa;
 
   let html = '<p class="nen">' + pastro(p ? p.emri : '') + ' · Zona ' + pastro(z ? z.emri : '') + '</p>';
   html += '<dl class="te-dhenat"><dt>Gjendja</dt><dd>' + tekstiGjendjes(v.statusi) + '</dd>' +
@@ -226,55 +339,128 @@ async function hapVendinPerShoferin(vendiId) {
   html += '<div class="veprimet-panelit">';
   if (imi) {
     html += '<button type="button" class="buton plote" id="hap-qr-vendi">Shfaq QR-në e rezervimit</button>';
+    html += '<button type="button" class="buton rrezik plote" id="anulo-rezervimin-vendit">Anulo rezervimin</button>';
+  } else if (rezervimiImNePerdorim) {
+    html += '<p class="bosh">Parkimi ka filluar, prandaj rezervimi nuk mund të anulohet.</p>';
+    if (sesioniImNePerdorim) {
+      html += '<p class="ndihma-e-erret">Kur makina të jetë larguar, përfundo parkimin. Pagesa llogaritet deri në atë moment.</p>';
+      html += '<button type="button" class="buton rrezik plote" id="largohu-nga-vendi">Largohu nga parkingu</button>';
+    } else {
+      html += '<p class="bosh">Sesioni aktiv nuk u gjet. Rifresko faqen dhe provo përsëri.</p>';
+    }
   } else if (jamParkuar) {
     html += '<p class="bosh">Je i parkuar tashmë. Largohu nga vendi aktual para se të parkosh këtu.</p>';
-  } else if (v.statusi === 'I_LIRE' || (v.statusi === 'I_REZERVUAR' && !tjetriTani)) {
-    html += '<button type="button" class="buton plote" id="parko-tani">Parko tani këtu</button>';
   } else if (v.statusi === 'I_ZENE') {
     html += '<p class="bosh">Vendi është i zënë tani. Mund ta rezervosh për më vonë.</p>';
   } else if (v.statusi === 'JASHTE_FUNKSIONIT') {
     html += '<p class="bosh">Sensori i këtij vendi është i prishur. Zgjidh një vend tjetër.</p>';
-  } else {
+  } else if (tjetriTani) {
     html += '<p class="bosh">Vendi është i rezervuar nga dikush tjetër tani.</p>';
+  }
+  if (mundTeHapRezervimin) {
+    html += '<button type="button" class="buton plote" id="rezervo-vendin" aria-controls="forma-rezervo-vendin" aria-expanded="false">Rezervo</button>';
   }
   html += '</div>';
 
   // forma e rezervimit per kete vend
-  if (v.statusi !== 'JASHTE_FUNKSIONIT' && !imi) {
+  if (v.statusi !== 'JASHTE_FUNKSIONIT' && !imi && !rezervimiImNePerdorim && automjetiIm && tarifa) {
     const fillimi = new Date(Math.ceil(tani.getTime() / (15 * 60000)) * 15 * 60000);
-    const mbarimi = new Date(fillimi.getTime() + 60 * 60000);
-    html += '<form id="forma-rezervo-vendin" class="forma-paneli">' +
+    let mbarimi = new Date(fillimi.getTime() + 60 * 60000);
+    if (mbarimi.getDate() !== fillimi.getDate()) {
+      fillimi.setDate(fillimi.getDate() + 1);
+      fillimi.setHours(0, 0, 0, 0);
+      mbarimi = new Date(fillimi.getTime() + 60 * 60000);
+    }
+    const dataFillimit = fillimi.getFullYear() + '-' + dyShifra(fillimi.getMonth() + 1) + '-' + dyShifra(fillimi.getDate());
+    const dataMaks = new Date(tani.getTime() + 7 * 86400000);
+    const dataMaksISO = dataMaks.getFullYear() + '-' + dyShifra(dataMaks.getMonth() + 1) + '-' + dyShifra(dataMaks.getDate());
+    html += '<form id="forma-rezervo-vendin" class="forma-paneli"' + (mundTeHapRezervimin ? ' hidden' : '') + '>' +
       '<h3>Rezervo këtë vend</h3>' +
-      '<label class="fusha">Data<input name="dataRezervimit" type="date" value="' + dataSot() + '" required></label>' +
+      '<label class="fusha">Data<input name="dataRezervimit" type="date" min="' + dataSot() + '" max="' + dataMaksISO + '" value="' + dataFillimit + '" required></label>' +
       '<div class="rresht">' +
-      '<label class="fusha">Nga ora<input name="oraFillimit" type="time" value="' + ora(fillimi) + '" required></label>' +
-      '<label class="fusha">Deri në<input name="oraMbarimit" type="time" value="' + ora(mbarimi) + '" required></label>' +
+      '<label class="fusha">Nga ora<input name="oraFillimit" type="time" step="900" value="' + ora(fillimi) + '" required></label>' +
+      '<label class="fusha">Deri në<input name="oraMbarimit" type="time" step="900" value="' + ora(mbarimi) + '" required></label>' +
       '</div>' +
+      '<p class="paralajmerim" id="rezervimi-disponueshmeria" role="status" aria-live="polite"></p>' +
+      '<p class="shuma" id="rezervimi-cmimi"></p>' +
       '<button class="buton dyte plote" type="submit">Rezervo vendin ' + pastro(v.numri) + '</button>' +
       '</form>';
+  } else if (v.statusi !== 'JASHTE_FUNKSIONIT' && !imi && !rezervimiImNePerdorim && !automjetiIm) {
+    html += '<p class="bosh">Regjistro makinën tënde për të vazhduar me rezervimin.</p>';
+  } else if (v.statusi !== 'JASHTE_FUNKSIONIT' && !imi && !rezervimiImNePerdorim && !tarifa) {
+    html += '<p class="bosh">Tarifa e këtij parkingu nuk u ngarkua. Provo përsëri më vonë.</p>';
   }
 
   hapPanelin('vendi', 'Vendi ' + v.numri, html);
 
-  if (merr('parko-tani')) {
-    merr('parko-tani').onclick = async function () {
-      try {
-        await thirr('POST', '/sesionet/parko', { vendiId: vendiId });
-        mesazh('U parkove te ' + emriVendit(vendiId) + '. Koha po numërohet.');
-        mbyllPanelin();
-        rifresko();
-      } catch (err) {
-        mesazh(err.message, true);
+  if (merr('forma-rezervo-vendin')) {
+    const forma = merr('forma-rezervo-vendin');
+    const disponueshmeria = merr('rezervimi-disponueshmeria');
+    const cmimi = merr('rezervimi-cmimi');
+    function perditesoParapamjen() {
+      const gjendja = kontrolloIntervalinERezervimit(
+        forma.elements.dataRezervimit.value,
+        forma.elements.oraFillimit.value,
+        forma.elements.oraMbarimit.value,
+        rezervimetEVendit,
+        tarifa
+      );
+      disponueshmeria.textContent = gjendja.mesazhi;
+      cmimi.textContent = gjendja.cmimi === null ? '' : 'Çmimi i rezervimit: ' + euro(gjendja.cmimi);
+      cmimi.classList.toggle('fshehur', gjendja.cmimi === null);
+      return gjendja;
+    }
+    forma.oninput = perditesoParapamjen;
+    perditesoParapamjen();
+  }
+
+  if (merr('rezervo-vendin')) {
+    const butoniRezervo = merr('rezervo-vendin');
+    butoniRezervo.onclick = function () {
+      const forma = merr('forma-rezervo-vendin');
+      if (!forma) {
+        mesazh('Formulari i rezervimit nuk u ngarkua. Provo përsëri.', true);
+        return;
       }
+      forma.hidden = false;
+      butoniRezervo.hidden = true;
+      forma.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      forma.elements.dataRezervimit.focus();
     };
   }
   if (merr('hap-qr-vendi')) {
     merr('hap-qr-vendi').onclick = function () { hapQR(imi.id); };
   }
+  if (merr('largohu-nga-vendi')) {
+    lidheButoninLargimit(merr('largohu-nga-vendi'), sesioniImNePerdorim.id);
+  }
+  if (merr('anulo-rezervimin-vendit')) {
+    dyKlikime(merr('anulo-rezervimin-vendit'), 'Kliko prapë për ta anuluar', async function () {
+      try {
+        await thirr('POST', '/rezervimet/' + imi.id + '/anulo', { arsyeja: 'Anuluar nga paneli i vendit' });
+        mesazh('Rezervimi u anulua.');
+        await rifresko();
+        mbyllPanelin();
+      } catch (err) {
+        mesazh(err.message, true);
+      }
+    });
+  }
   if (merr('forma-rezervo-vendin')) {
     merr('forma-rezervo-vendin').onsubmit = async function (e) {
       e.preventDefault();
       const f = e.target;
+      const intervali = kontrolloIntervalinERezervimit(
+        f.elements.dataRezervimit.value,
+        f.elements.oraFillimit.value,
+        f.elements.oraMbarimit.value,
+        rezervimetEVendit,
+        tarifa
+      );
+      if (!intervali.iLire) {
+        mesazh(intervali.mesazhi, true);
+        return;
+      }
       try {
         const r = await thirr('POST', '/rezervimet', {
           vendiId: vendiId,
@@ -282,7 +468,7 @@ async function hapVendinPerShoferin(vendiId) {
           oraFillimit: f.oraFillimit.value,
           oraMbarimit: f.oraMbarimit.value,
         });
-        mesazh('Vendi ' + v.numri + ' u rezervua për ' + r.oraFillimit + '–' + r.oraMbarimit + '.');
+        mesazh('Vendi ' + v.numri + ' u rezervua për ' + r.oraFillimit + '–' + r.oraMbarimit + '. Çmimi: ' + euro(intervali.cmimi));
         await rifresko();
         hapQR(r.id);
       } catch (err) {
@@ -297,12 +483,24 @@ function hapQR(rezervimiId) {
   const r = rezervimiSipasId(rezervimiId);
   if (!r) return;
   const v = vendiSipasId(r.vendiId);
+  const sesioni = r.statusi === 'NE_PERDORIM' && sesionet.find(function (s) {
+    return s.gjendja === 'AKTIV' && s.rezervimiId === r.id;
+  });
   let html = '<p class="nen">' + pastro(emriVendit(r.vendiId)) + ' · ' + r.dataRezervimit + ', ' + r.oraFillimit + '–' + r.oraMbarimit + '</p>';
   html += '<div class="kutia-qr">' + qrSvg('SMARTPARKING:' + r.kodi) + '<span class="kodi">' + pastro(r.kodi) + '</span></div>';
   html += '<p>Kur arrin te vendi <strong>' + pastro(v ? v.numri : '') + '</strong>, mbaje telefonin para sensorit. Sensori e lexon QR-në dhe e di që vendi është yti.</p>';
   if (r.statusi === 'AKTIV') {
     html += '<button type="button" class="buton plote" id="skano-qr">Skano te sensori i vendit ' + pastro(v ? v.numri : '') + '</button>';
     html += '<p class="ndihma-e-erret">Në këtë demo butoni e luan rolin e sensorit.</p>';
+    html += '<button type="button" class="buton rrezik plote" id="anulo-rezervimin-qr">Anulo rezervimin</button>';
+  } else if (r.statusi === 'NE_PERDORIM') {
+    html += '<p class="bosh">Parkimi ka filluar dhe rezervimi nuk mund të anulohet.</p>';
+    if (sesioni) {
+      html += '<p class="ndihma-e-erret">Kur makina të jetë larguar, përfundo parkimin. Pagesa llogaritet deri në atë moment.</p>';
+      html += '<button type="button" class="buton rrezik plote" id="largohu-nga-vendi">Largohu nga parkingu</button>';
+    } else {
+      html += '<p class="bosh">Sesioni aktiv nuk u gjet. Rifresko faqen dhe provo përsëri.</p>';
+    }
   } else {
     html += '<p class="bosh">Ky rezervim është ' + tekstiGjendjes(r.statusi, true) + '.</p>';
   }
@@ -320,12 +518,27 @@ function hapQR(rezervimiId) {
       }
     };
   }
+  if (merr('anulo-rezervimin-qr')) {
+    dyKlikime(merr('anulo-rezervimin-qr'), 'Kliko prapë për ta anuluar', async function () {
+      try {
+        await thirr('POST', '/rezervimet/' + r.id + '/anulo', { arsyeja: 'Anuluar nga QR-ja' });
+        mesazh('Rezervimi u anulua.');
+        await rifresko();
+        mbyllPanelin();
+      } catch (err) {
+        mesazh(err.message, true);
+      }
+    });
+  }
+  if (merr('largohu-nga-vendi')) {
+    lidheButoninLargimit(merr('largohu-nga-vendi'), sesioni.id);
+  }
 }
 
 // lista "Rezervimet e mia"
 function shfaqRezervimetEMia() {
   const lista = merr('lista-rezervimeve');
-  const teMiat = rezervimet.slice().reverse();
+  const teMiat = rezervimet.filter(function (r) { return r.perdoruesiId === perdoruesi.id; }).reverse();
   if (teMiat.length === 0) {
     lista.innerHTML = '<li class="bosh">Nuk ke rezervime. Hap "Gjej parking" dhe kliko një vend.</li>';
     return;

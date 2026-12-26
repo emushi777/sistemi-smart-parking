@@ -1,5 +1,5 @@
 'use strict';
-// te dhenat si shembull pese parkingje ne kater lagje te Prishtines me disa zona tarifat dhe nje operator
+// te dhenat si shembull pese parkingje ne kater lagje te Prishtines me disa zona tarifat dhe nje shofer demo
 
 const PARKINGJET = [
   {
@@ -62,10 +62,10 @@ function mbushMeTeDhena(sherbimet) {
     krijuar.push(parkingu);
   }
 
-  try {
-    sherbimet.authService.krijoStafin({ emri: 'Operator', mbiemri: 'Demo', email: 'operator@smartparking.local', fjalekalimi: 'Operator123' }, 'OPERATOR');
-  } catch (e) {
-    // operatori ekziston
+  if (!sherbimet.authService.listoPerdoruesit().some((p) => p.email === 'shofer@smartparking.local')) {
+    sherbimet.authService.regjistrohu({
+      emri: 'Shofer', mbiemri: 'Demo', email: 'shofer@smartparking.local', fjalekalimi: 'Shofer123',
+    });
   }
 
   // testet perdorin parkingun e pare dhe zonat A e B te tij

@@ -238,7 +238,7 @@ class VendetService {
     return this.ndryshoZenien(sensori.vendiId, iZene, null);
   }
 
-  // operatori ose admini e shenon vendin te zene ose te lire nga paneli
+  // admini e shenon vendin te zene ose te lire nga paneli
   vendosZenien(vendiId, iZene) {
     if (typeof iZene !== 'boolean') {
       throw new GabimValidimi('iZene duhet të jetë true ose false');

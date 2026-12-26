@@ -7,9 +7,9 @@ const NgjarjetBus = require('../shared/NgjarjetBus');
 const { Roli } = require('../autentifikimi/AuthService');
 const { GabimNukUGjet, GabimAutorizimi, GabimGjendjeje } = require('../shared/gabimet');
 
-// operatori dhe admini i shohin te gjitha sesionet
+// admini i sheh te gjitha sesionet
 function eshteStaf(perdoruesi) {
-  return perdoruesi && (perdoruesi.roli === Roli.OPERATOR || perdoruesi.roli === Roli.ADMIN);
+  return perdoruesi && perdoruesi.roli === Roli.ADMIN;
 }
 
 class SesionetService {

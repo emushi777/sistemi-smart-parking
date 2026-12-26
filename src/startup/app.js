@@ -26,6 +26,7 @@ function krijoAplikacionin(opsionet = {}) {
     opsionetRezervimeve: config.rezervimet,
     ...opsionetKonfigurimit,
   });
+  sherbimet.authService.migroRolinOperatorNeShofer();
   sigurojAdministratorin(sherbimet.authService, config.administratori);
 
   const kerkoKycjen = autentifiko(sherbimet.authService);

@@ -52,3 +52,17 @@ test('Autentifikimi: admini e sheh listën e përdoruesve pa fjalëkalime', () =
   assert.ok(lista.length >= 2);
   assert.ok(lista.every((p) => p.fjalekalimi === undefined));
 });
+
+test('Autentifikimi: roli i vjetër OPERATOR migrohet në SHOFER dhe tokeni përdor rolin e ri', () => {
+  const s = sistemIRi();
+  const legacy = s.db.shto('perdoruesit', {
+    emri: 'Arber', mbiemri: 'Test', email: 'legacy@test.com', fjalekalimi: 'hash', roli: 'OPERATOR',
+  });
+  const token = s.authService.tokenService.krijo({ id: legacy.id, roli: 'OPERATOR' });
+
+  assert.strictEqual(s.authService.migroRolinOperatorNeShofer(), 1);
+  assert.strictEqual(s.authService.verifikoToken(token).roli, 'SHOFER');
+  assert.throws(() => s.authService.krijoStafin({
+    emri: 'Staf', mbiemri: 'Test', email: 'staf@test.com', fjalekalimi: 'Fjalekalim1',
+  }, 'OPERATOR'), /ADMIN/);
+});

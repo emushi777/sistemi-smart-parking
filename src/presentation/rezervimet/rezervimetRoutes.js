@@ -14,10 +14,10 @@ function rezervimetRoutes(kontrolluesi, kerkoKycjen) {
   router.get('/automjeti', lejoRolet('SHOFER'), kontrolluesi.merrAutomjetin);
   router.post('/', lejoRolet('SHOFER'), kontrolluesi.krijo);
 
-  // operatori ose admini i skadojne rezervimet e vonuara
-  router.post('/skado', lejoRolet('OPERATOR', 'ADMIN'), kontrolluesi.skado);
+  // vetem admini i skadon rezervimet e vonuara
+  router.post('/skado', lejoRolet('ADMIN'), kontrolluesi.skado);
 
-  router.get('/automjetet', lejoRolet('OPERATOR', 'ADMIN'), kontrolluesi.automjetet);
+  router.get('/automjetet', lejoRolet('ADMIN'), kontrolluesi.automjetet);
   router.get('/vendi/:id', kontrolluesi.rezervimetEVendit);
 
   // leximi dhe anulimi (sherbimi kontrollon a eshte rezervimi yt)

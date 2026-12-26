@@ -14,9 +14,9 @@ const PARAZGJEDHJET = {
   maksMinutaVonese: 120, // sa mund te vonohet shoferi kur ka kolona (2 ore)
 };
 
-// operatori dhe admini i shohin te gjitha rezervimet
+// admini i sheh te gjitha rezervimet
 function eshteStaf(perdoruesi) {
-  return perdoruesi && (perdoruesi.roli === Roli.OPERATOR || perdoruesi.roli === Roli.ADMIN);
+  return perdoruesi && perdoruesi.roli === Roli.ADMIN;
 }
 
 class RezervimetService {

@@ -67,8 +67,8 @@ test('Pagesat: të dhëna të gabuara të metodës nuk e bllokojnë pagesën; se
 
   const vendi = s.vendetService.gjejVendTeLire({});
   s.vendetService.regjistroLeximin(vendi.sensoriId, true);
-  const aktiv = s.sesionetService.listoSesionet(s.operator).find((x) => x.gjendja === 'AKTIV');
-  assert.throws(() => s.pagesatService.llogaritShumen(s.operator, aktiv.id), /AKTIV/);
+  const aktiv = s.sesionetService.listoSesionet(s.admin).find((x) => x.gjendja === 'AKTIV');
+  assert.throws(() => s.pagesatService.llogaritShumen(s.admin, aktiv.id), /AKTIV/);
 });
 
 test('Pagesat: shoferi tjetër nuk mund të paguajë/shohë sesionin; rimbursimi', () => {
