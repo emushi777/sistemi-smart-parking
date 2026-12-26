@@ -12,16 +12,18 @@
 const { zgjidhStrategjine } = require('./StrategjiteTarifes');
 const { ProcesoriPagesesFactory } = require('./ProcesoriPagesesFactory');
 const { Pagesa, StatusiPageses } = require('./Pagesa');
-const { GabimValidimi, GabimNukUGjet, GabimGjendjeje } = require('../shared/gabimet');
+const { GabimValidimi, GabimNukUGjet, GabimGjendjeje, GabimAutorizimi } = require('../shared/gabimet');
 
 const pozitiv = (x) => typeof x === 'number' && x > 0;
 
 class PagesatService {
-  constructor(pagesatRepository, sesionetService, vendetService, now = () => new Date()) {
+  constructor(pagesatRepository, sesionetService, vendetService, now = () => new Date(), rezervimetService = null, opsione = {}) {
     this.repo = pagesatRepository;
     this.sesionetService = sesionetService;
     this.vendetService = vendetService;
     this.now = now;
+    this.rezervimetService = rezervimetService;
+    this.tarifaMosparaqitjesOre = opsione.tarifaMosparaqitjesOre || 1;
   }
 
   // ---------- Tarifa (Parkingu 1 — 1 Tarifa) ----------
@@ -62,8 +64,13 @@ class PagesatService {
     const parkingu = this.vendetService.merrParkinguneVendit(sesioni.vendiId);
     const tarifa = this.merrTarifen(parkingu.id);
     const minutat = Math.max(1, Math.ceil((new Date(sesioni.dalja) - new Date(sesioni.hyrja)) / 60000));
-    const { shuma, pershkrimi } = zgjidhStrategjine(minutat, tarifa).llogarit(minutat);
-    return { sesioniId: sesioni.id, minutat, shuma, pershkrimi, tarifaId: tarifa.id };
+    const { shuma: shumaBruto, pershkrimi } = zgjidhStrategjine(minutat, tarifa).llogarit(minutat);
+    const rezervimi = sesioni.rezervimiId && this.rezervimetService
+      ? this.rezervimetService.ngarkoRezervimin(sesioni.rezervimiId) : null;
+    const parapagimi = rezervimi && this.repo.gjejPagesenERezervimit(rezervimi.id);
+    const shuma = parapagimi && parapagimi.statusi === StatusiPageses.E_KRYER
+      ? Math.max(0, shumaBruto - parapagimi.shuma) : shumaBruto;
+    return { sesioniId: sesioni.id, minutat, shuma, shumaBruto, shumaPrepaguar: parapagimi ? parapagimi.shuma : 0, pershkrimi, tarifaId: tarifa.id };
   }
 
   /**
@@ -101,6 +108,72 @@ class PagesatService {
     const ruajtur = this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte());
     if (rezultati.sukses) this.sesionetService.regjistroPagesenESesionit(sesioniId, llogaritja.tarifaId, llogaritja.shuma);
     return { ...ruajtur, pershkrimi: llogaritja.pershkrimi, minutat: llogaritja.minutat };
+  }
+
+  paguajRezervimin(perdoruesi, rezervimiId, metoda, detajet = {}) {
+    if (!this.rezervimetService) throw new GabimGjendjeje('Pagesa e rezervimit nuk eshte e konfiguruar');
+    const r = this.rezervimetService.merrRezervimin(perdoruesi, rezervimiId);
+    const ekzistuese = this.repo.gjejPagesenERezervimit(rezervimiId);
+    if (ekzistuese && ekzistuese.statusi === StatusiPageses.E_KRYER) return ekzistuese;
+    const automjeti = this.rezervimetService.automjetiSipasId(r.automjetiId);
+    const pagesa = ekzistuese ? Pagesa.ngaRreshti(ekzistuese) : new Pagesa({
+      rezervimiId: Number(rezervimiId), perdoruesiId: r.perdoruesiId, automjetiId: r.automjetiId,
+      lloji: 'REZERVIM', shuma: r.cmimi, shumaFillestare: r.cmimi, metoda,
+    });
+    if (!automjeti || automjeti.perdoruesiId !== perdoruesi.id) throw new GabimAutorizimi('Nuk keni qasje ne kete rezervim');
+    if (pagesa.id && pagesa.statusi === StatusiPageses.E_DESHTUAR) pagesa.riprovo(metoda, r.cmimi);
+    if (metoda === 'CASH') {
+      pagesa.metoda = metoda;
+      pagesa.shuma = r.cmimi;
+      pagesa.statusi = StatusiPageses.NE_PRITJE;
+      return pagesa.id ? this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte()) : this.repo.ruajPagesen(pagesa.neRreshte());
+    }
+    const procesori = ProcesoriPagesesFactory.krijo(metoda);
+    if (!pagesa.id) Object.assign(pagesa, this.repo.ruajPagesen(pagesa.neRreshte()));
+    try {
+      const rezultati = procesori.proceso(r.cmimi, detajet);
+      if (rezultati.sukses) pagesa.kryej(rezultati.referenca, rezultati.mesazhi, this.now());
+      else pagesa.deshtoi(rezultati.mesazhi);
+    } catch (gabimi) {
+      pagesa.deshtoi(gabimi.message);
+      this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte());
+      throw gabimi;
+    }
+    return this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte());
+  }
+
+  regjistroMosparaqitjen(rezervimiId) {
+    const ekzistuese = this.repo.gjejPagesenEMosparaqitjes(rezervimiId);
+    if (ekzistuese) return ekzistuese;
+    const r = this.rezervimetService.merrRezervimin({ roli: 'ADMIN' }, rezervimiId);
+    const tarifa = this.merrTarifen(this.vendetService.merrParkinguneVendit(r.vendiId).id);
+    const shuma = tarifa.cmimiPerOre * this.tarifaMosparaqitjesOre;
+    const parapagimi = Pagesa.ngaRreshti(this.repo.gjejPagesenERezervimit(rezervimiId));
+    if (parapagimi && parapagimi.statusi === StatusiPageses.E_KRYER) {
+      const mbetja = Math.max(0, parapagimi.shuma - shuma);
+      parapagimi.rimbursimi = mbetja;
+      parapagimi.tarifaMosparaqitjes = shuma;
+      parapagimi.mesazhi = 'Tarifa e mosparaqitjes u zbrit nga parapagimi';
+      return this.repo.perditesoPagesen(parapagimi.id, parapagimi.neRreshte());
+    }
+    return this.repo.ruajPagesen(new Pagesa({
+      rezervimiId: Number(rezervimiId), perdoruesiId: r.perdoruesiId, automjetiId: r.automjetiId,
+      lloji: 'MOSPARAQITJE', shuma, shumaFillestare: shuma, metoda: 'CASH',
+      mesazhi: 'Tarife mosparaqitjeje ne pritje',
+    }).neRreshte());
+  }
+
+  rimbursoRezervimin(rezervimiId) {
+    const p = this.repo.gjejPagesenERezervimit(rezervimiId);
+    if (!p || p.statusi !== StatusiPageses.E_KRYER) return p;
+    return this.repo.perditesoPagesen(p.id, { statusi: StatusiPageses.E_RIMBURSUAR, rimbursimi: p.shuma, mesazhi: 'Parapagimi u rimbursua' });
+  }
+
+  konfirmoPagesen(pagesaId) {
+    const pagesa = Pagesa.ngaRreshti(this.repo.gjejPagesen(pagesaId));
+    if (!pagesa) throw new GabimNukUGjet(`Pagesa ${pagesaId} nuk ekziston`);
+    pagesa.kryej(`CASH-${Date.now()}`, 'Pagesa cash u konfirmua', this.now());
+    return this.repo.perditesoPagesen(pagesa.id, pagesa.neRreshte());
   }
 
   /** Para: pagesa E_KRYER. Pas: E_RIMBURSUAR. (Lejohet vetëm për stafin — kontrollohet te rruga.) */

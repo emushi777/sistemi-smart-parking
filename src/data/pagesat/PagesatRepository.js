@@ -18,6 +18,12 @@ class PagesatRepository {
   gjejPagesenESesionit(sesioniId) {
     return this.db.gjejTeGjitha('pagesat', (p) => p.sesioniId === Number(sesioniId))[0] || null;
   }
+  gjejPagesenERezervimit(rezervimiId) {
+    return this.db.gjejTeGjitha('pagesat', (p) => p.rezervimiId === Number(rezervimiId) && p.lloji === 'REZERVIM')[0] || null;
+  }
+  gjejPagesenEMosparaqitjes(rezervimiId) {
+    return this.db.gjejTeGjitha('pagesat', (p) => p.rezervimiId === Number(rezervimiId) && p.lloji === 'MOSPARAQITJE')[0] || null;
+  }
   gjejPagesat(filtri = {}) {
     return this.db.gjejTeGjitha('pagesat', (p) => filtri.statusi === undefined || p.statusi === filtri.statusi);
   }

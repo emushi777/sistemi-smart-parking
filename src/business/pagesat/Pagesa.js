@@ -13,8 +13,10 @@ const StatusiPageses = Object.freeze({
 class Pagesa {
   constructor(te_dhenat) {
     Object.assign(this, {
-      id: undefined, sesioniId: undefined, shuma: 0, metoda: undefined,
+      id: undefined, sesioniId: undefined, rezervimiId: null, perdoruesiId: null, automjetiId: null,
+      lloji: 'QENDRIM', shuma: 0, shumaFillestare: null, metoda: undefined,
       dataPageses: null, statusi: StatusiPageses.NE_PRITJE, referenca: null, mesazhi: null,
+      rimbursimi: 0,
     }, te_dhenat);
   }
 
