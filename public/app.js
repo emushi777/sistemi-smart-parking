@@ -288,6 +288,108 @@ function shfaqPagesat() {
   listaPagesave.querySelectorAll('[data-konfirmo-pagesen]').forEach((b) => { b.onclick = async function () { try { await thirr('POST', '/pagesat/' + b.dataset.konfirmoPagesen + '/konfirmo'); mesazh('Pagesa Cash u konfirmua.'); await rifresko(); } catch (err) { mesazh(err.message, true); } }; });
 }
 
+function formatDataOra(v) {
+  if (!v) return '-';
+  const d = new Date(v);
+  const dy = String(d.getDate()).padStart(2, '0');
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const hr = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  const se = String(d.getSeconds()).padStart(2, '0');
+  return dy + '.' + mo + '.' + d.getFullYear() + ' ' + hr + ':' + mi + ':' + se;
+}
+
+function formatKohëzgjatjen(nga, deri) {
+  if (!nga) return '-';
+  const sekonda = Math.max(0, Math.floor(((deri ? new Date(deri) : new Date()) - new Date(nga)) / 1000));
+  const oret = Math.floor(sekonda / 3600);
+  const minutat = Math.floor((sekonda % 3600) / 60);
+  const mbetura = sekonda % 60;
+  const pjese = [];
+  if (oret) pjese.push(oret + ' orë');
+  if (minutat || oret) pjese.push(minutat + ' min');
+  if (mbetura || !pjese.length) pjese.push(mbetura + ' sekonda');
+  return pjese.join(' ');
+}
+
+function paguajQendrimin(sesioniId, shuma) {
+  const html = '<form id="forma-pageses-qendrimit" class="forma-paneli"><label class="fusha">Shuma per pagese<input name="shuma" type="text" value="' + euro(shuma) + '" readonly></label>' +
+    '<label class="fusha">Metoda<select name="metoda"><option value="CASH">Cash</option><option value="KARTELE">Card</option></select></label>' +
+    '<label class="fusha fusha-karteles">4 shifrat e fundit të kartelës<input name="katerShifratEFundit" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"></label>' +
+    '<button class="buton plote" type="submit">Konfirmo pagesen</button></form>';
+  hapPanelin('pagesa', 'Pagesa e qëndrimit', html);
+  const forma = merr('forma-pageses-qendrimit');
+  const fushaKarteles = forma.querySelector('.fusha-karteles');
+  const shifrat = forma.elements.katerShifratEFundit;
+  const ndryshoMetoden = function () {
+    const meKartel = forma.elements.metoda.value === 'KARTELE';
+    fushaKarteles.classList.toggle('fshehur', !meKartel);
+    shifrat.required = meKartel;
+    if (!meKartel) shifrat.value = '';
+  };
+  forma.elements.metoda.onchange = ndryshoMetoden;
+  ndryshoMetoden();
+  forma.onsubmit = async function (e) {
+    e.preventDefault();
+    const f = e.target;
+    if (f.metoda.value === 'KARTELE' && !/^\d{4}$/.test(f.katerShifratEFundit.value)) {
+      mesazh('Ju lutemi, vendosni 4 shifrat e fundit të kartelës.', true);
+      return;
+    }
+    try {
+      const teDhenat = { sesioniId: sesioniId, metoda: f.metoda.value };
+      if (f.metoda.value === 'KARTELE') teDhenat.katerShifratEFundit = f.katerShifratEFundit.value;
+      const p = await thirr('POST', '/pagesat', teDhenat);
+      mesazh(p.statusi === 'E_KRYER' ? 'Pagesa u krye me sukses.' : 'Pagesa nuk u krye.');
+      mbyllPanelin();
+      await rifresko();
+    } catch (err) { mesazh(err.message, true); }
+  };
+}
+
+async function shfaqPagesat() {
+  const listaQendrimeve = merr('lista-qendrimeve');
+  const listaPagesave = merr('lista-pagesave');
+  const titulli = merr('titulli-qendrimeve-pagesave');
+  if (!listaQendrimeve || !listaPagesave) return;
+  if (eshteAdmin() && titulli) titulli.textContent = 'Të gjitha pagesat';
+  const pagesaPerQendrim = (s) => pagesat.find((p) => p.sesioniId === s.id) || pagesat.find((p) => p.rezervimiId && p.rezervimiId === s.rezervimiId) || null;
+  listaQendrimeve.innerHTML = sesionet.length ? sesionet.slice().reverse().map((s) => {
+    const a = automjetiSipasId(s.automjetiId);
+    const p = pagesaPerQendrim(s);
+    const shuma = p && p.shuma !== undefined ? euro(p.shuma) : (s.shumaTotale !== null && s.shumaTotale !== undefined ? euro(s.shumaTotale) : '-');
+    const provoPerseri = p && p.statusi === 'E_DESHTUAR' && Number(p.shuma) > 0 ? '<button class="buton vogel" data-provo-pagesen="' + s.id + '" data-shuma-pageses="' + p.shuma + '">Provo përsëri</button>' : '';
+    const statusi = p ? (p.statusi === 'NE_PRITJE' && p.metoda === 'CASH' ? 'Në pritje të konfirmimit' : tekstiGjendjes(p.statusi)) : 'Në pritje të pagesës';
+    return '<li data-qendrim="' + s.id + '"><span class="kryesor">' + pastro(emriVendit(s.vendiId)) + '</span><dl class="te-dhenat"><dt>Targa</dt><dd>' + pastro(a ? a.targa : '-') + '</dd><dt>Hyrja</dt><dd>' + formatDataOra(s.hyrja) + '</dd><dt>Dalja</dt><dd>' + formatDataOra(s.dalja) + '</dd><dt>Kohëzgjatja</dt><dd>' + formatKohëzgjatjen(s.hyrja, s.dalja) + '</dd><dt>Shuma</dt><dd data-shuma>' + shuma + '</dd><dt>Metoda</dt><dd data-metoda>' + pastro(p ? p.metoda : '-') + '</dd><dt>Statusi</dt><dd data-statusi>' + statusi + '</dd></dl>' + provoPerseri + '</li>';
+  }).join('') : '<li class="bosh">Nuk keni ende qëndrime të regjistruara</li>';
+  listaPagesave.innerHTML = pagesat.length ? pagesat.slice().reverse().map((p) => {
+    const r = p.rezervimiId ? rezervimiSipasId(p.rezervimiId) : null;
+    const s = p.sesioniId ? sesionet.find((x) => x.id === p.sesioniId) : null;
+    const a = automjetiSipasId(p.automjetiId || (r && r.automjetiId) || (s && s.automjetiId));
+    const pr = p.perdoruesiId ? perdoruesiSipasId(p.perdoruesiId) : null;
+    let lloji = p.lloji === 'MOSPARAQITJE' ? 'Tarifë për mosparaqitje' : (p.lloji === 'REZERVIM' ? 'Pagesë rezervimi' : 'Pagesë qëndrimi');
+    if (p.statusi === 'E_RIMBURSUAR' || p.rimbursimi) lloji = 'Rimbursim';
+    if (p.tarifaMosparaqitjes) lloji = 'Tarifë për mosparaqitje';
+    const koha = p.dataPageses || (s && s.hyrja) || (r && r.dataRezervimit + ' ' + r.oraFillimit) || '-';
+    const konfirmo = eshteAdmin() && p.statusi === 'NE_PRITJE' ? '<button class="buton vogel" data-konfirmo-pagesen="' + p.id + '">Konfirmo Cash</button>' : '';
+    const statusi = p.statusi === 'NE_PRITJE' && p.metoda === 'CASH' ? 'Në pritje të konfirmimit' : tekstiGjendjes(p.statusi);
+    return '<li><span class="kryesor">' + lloji + '</span> ' + statusi + '<dl class="te-dhenat">' + (eshteAdmin() ? '<dt>Shoferi</dt><dd>' + pastro(pr ? pr.emri + ' ' + pr.mbiemri : '-') + '</dd>' : '') + '<dt>Targa</dt><dd>' + pastro(a ? a.targa : '-') + '</dd><dt>Vendi</dt><dd>' + pastro(s || r ? emriVendit((s || r).vendiId) : '-') + '</dd><dt>Data dhe ora</dt><dd>' + pastro(formatDataOra(koha)) + '</dd><dt>Shuma</dt><dd>' + (p.shuma === undefined ? '-' : euro(p.shuma)) + '</dd><dt>Metoda</dt><dd>' + pastro(p.metoda || '-') + '</dd></dl>' + konfirmo + '</li>';
+  }).join('') : '<li class="bosh">Nuk keni ende pagesa të regjistruara</li>';
+  for (const s of sesionet.filter((x) => x.gjendja === 'PERFUNDUAR' && !pagesaPerQendrim(x))) {
+    try {
+      const l = await thirr('GET', '/pagesat/llogarit/' + s.id);
+      const item = document.querySelector('[data-qendrim="' + s.id + '"]');
+      if (item) {
+        item.querySelector('[data-shuma]').textContent = euro(l.shuma);
+        item.querySelector('[data-statusi]').innerHTML = l.shuma > 0 ? 'Në pritje të pagesës' : tekstiGjendjes('I_PAGUAR');
+        if (l.shuma > 0) { const b = document.createElement('button'); b.className = 'buton vogel'; b.textContent = 'Paguaj'; b.onclick = () => paguajQendrimin(s.id, l.shuma); item.appendChild(b); }
+      }
+    } catch (err) { /* qendrimi mund te jete i papershtatshem per llogaritje */ }
+  }
+  listaPagesave.querySelectorAll('[data-konfirmo-pagesen]').forEach((b) => { b.onclick = async function () { try { await thirr('POST', '/pagesat/' + b.dataset.konfirmoPagesen + '/konfirmo'); mesazh('Pagesa Cash u konfirmua.'); await rifresko(); } catch (err) { mesazh(err.message, true); } }; });
+  listaQendrimeve.querySelectorAll('[data-provo-pagesen]').forEach((b) => { b.onclick = () => paguajQendrimin(Number(b.dataset.provoPagesen), Number(b.dataset.shumaPageses)); });
+}
+
 function mbivendosenOrari(fillimi, mbarimi, fillimiTjeter, mbarimiTjeter) {
   return fillimi < mbarimiTjeter && fillimiTjeter < mbarimi;
 }
@@ -563,17 +665,34 @@ function hapPagesenERezervimit(rezervimiId) {
   const r = rezervimiSipasId(rezervimiId);
   if (!r) return;
   const html = '<p>Automjeti: ' + pastro((automjetiSipasId(r.automjetiId) || {}).targa || '') + '</p>' +
-    '<p class="shuma">Cmimi i rezervimit: ' + euro(r.cmimi || 0) + '</p>' +
-    '<form id="forma-pageses-rezervimit" class="forma-paneli"><label class="fusha">Metoda<select name="metoda"><option value="CASH">Cash</option><option value="KARTELE">Kartele</option></select></label>' +
-    '<label class="fusha fusha-karteles">4 shifrat e fundit<input name="katerShifratEFundit" inputmode="numeric" maxlength="4" placeholder="4242"></label>' +
-    '<button class="buton plote" type="submit">Konfirmo pagesen</button></form>';
+    '<p class="shuma">Çmimi i rezervimit: ' + (r.cmimi === null || r.cmimi === undefined ? 'Nuk u përcaktua' : euro(r.cmimi)) + '</p>' +
+    '<form id="forma-pageses-rezervimit" class="forma-paneli"><label class="fusha">Metoda<select name="metoda"><option value="CASH">Cash</option><option value="KARTELE">Card</option></select></label>' +
+    '<label class="fusha fusha-karteles">4 shifrat e fundit të kartelës<input name="katerShifratEFundit" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4242"></label>' +
+    '<button class="buton plote" type="submit">Konfirmo pagesën</button></form>';
   hapPanelin('pagesa', 'Pagesa e rezervimit', html);
-  merr('forma-pageses-rezervimit').onsubmit = async function (e) {
+  const forma = merr('forma-pageses-rezervimit');
+  const fushaKarteles = forma.querySelector('.fusha-karteles');
+  const shifrat = forma.elements.katerShifratEFundit;
+  const ndryshoMetoden = function () {
+    const meKartel = forma.elements.metoda.value === 'KARTELE';
+    fushaKarteles.classList.toggle('fshehur', !meKartel);
+    shifrat.required = meKartel;
+    if (!meKartel) shifrat.value = '';
+  };
+  forma.elements.metoda.onchange = ndryshoMetoden;
+  ndryshoMetoden();
+  forma.onsubmit = async function (e) {
     e.preventDefault();
     const f = e.target;
+    if (f.metoda.value === 'KARTELE' && !/^\d{4}$/.test(f.katerShifratEFundit.value)) {
+      mesazh('Ju lutemi, vendosni 4 shifrat e fundit të kartelës.', true);
+      return;
+    }
     try {
-      const p = await thirr('POST', '/pagesat/rezervim', { rezervimiId: rezervimiId, metoda: f.metoda.value, katerShifratEFundit: f.katerShifratEFundit.value });
-      mesazh(p.statusi === 'NE_PRITJE' ? 'Pagesa cash eshte ne pritje.' : 'Pagesa u krye me sukses.');
+      const teDhenat = { rezervimiId: rezervimiId, metoda: f.metoda.value };
+      if (f.metoda.value === 'KARTELE') teDhenat.katerShifratEFundit = f.katerShifratEFundit.value;
+      const p = await thirr('POST', '/pagesat/rezervim', teDhenat);
+      mesazh(p.statusi === 'E_KRYER' ? 'Pagesa u krye me sukses.' : 'Pagesa nuk u krye.');
       mbyllPanelin();
       await rifresko();
     } catch (err) { mesazh(err.message, true); }
