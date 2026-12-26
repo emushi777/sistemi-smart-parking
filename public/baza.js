@@ -341,7 +341,6 @@ async function rifresko() {
       automjetet = await thirr('GET', '/rezervimet/automjetet');
       shfaqPasqyren();
       shfaqRezervimetPerStafin();
-      if (typeof shfaqStatistikat === 'function') shfaqStatistikat();
       if (eshteAdmin()) {
         shfaqParkingjetPerAdminin();
         shfaqPerdoruesit();
@@ -357,12 +356,13 @@ async function rifresko() {
       }
     } else {
       try {
-        automjetiIm = await thirr('GET', '/rezervimet/automjeti');
+        automjetet = await thirr('GET', '/rezervimet/automjetet-e-mia');
+        automjetiIm = automjetet[0] || null;
       } catch (e) {
         automjetiIm = null;
         if (e.message !== 'Nuk keni automjet të regjistruar') mesazh(e.message, true);
       }
-      automjetet = automjetiIm ? [automjetiIm] : [];
+      automjetet = automjetet || [];
       shfaqPerShoferin();
       shfaqRezervimetEMia();
     }

@@ -183,7 +183,7 @@ function shfaqPerShoferin() {
 
 function shfaqAutomjetinPerRezervim() {
   const paneli = merr('automjeti-per-rezervim');
-  if (!mundTeRezervoje() || automjetiIm) {
+  if (!mundTeRezervoje()) {
     paneli.classList.add('fshehur');
     paneli.innerHTML = '';
     return;
@@ -212,13 +212,42 @@ function shfaqAutomjetinPerRezervim() {
         ngjyra: forma.elements.ngjyra.value,
         lloji: forma.elements.lloji.value,
       });
-      automjetet = eshteStaf() ? automjetet.concat([automjetiIm]) : [automjetiIm];
+       automjetet = automjetet.concat([automjetiIm]);
       mesazh('Makina u regjistrua. Tani mund të rezervosh parking.');
       shfaqPerShoferin();
     } catch (err) {
       mesazh(err.message, true);
     }
   };
+}
+
+function shfaqProfilin() {
+  const paneli = merr('profili-permbajtja');
+  if (!paneli || !perdoruesi) return;
+  paneli.innerHTML = '<p><strong>' + pastro(perdoruesi.emri + ' ' + perdoruesi.mbiemri) + '</strong><br>' + pastro(perdoruesi.email) + '</p>' +
+    '<h3>Automjetet e mia</h3><ul class="lista-e-vogel">' + automjetet.map(function (a) { return '<li><strong>' + pastro(a.targa) + '</strong> ' + pastro(a.marka || '') + ' ' + pastro(a.modeli || '') + '</li>'; }).join('') + '</ul>' +
+    '<form id="forma-profili-automjetit" class="forma-admin"><div class="rresht"><label class="fusha">Targa<input name="targa" required></label><label class="fusha">Marka<input name="marka"></label><label class="fusha">Modeli<input name="modeli"></label></div><button class="buton" type="submit">Shto automjet</button></form>';
+  merr('forma-profili-automjetit').onsubmit = async function (e) {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      const a = await thirr('POST', '/rezervimet/automjeti', { targa: f.targa.value, marka: f.marka.value, modeli: f.modeli.value });
+      automjetet.push(a);
+      automjetiIm = automjetet[0] || null;
+      mesazh('Automjeti u regjistrua.');
+      shfaqProfilin();
+      shfaqAutomjetinPerRezervim();
+    } catch (err) { mesazh(err.message, true); }
+  };
+}
+
+function shfaqPagesat() {
+  const lista = merr('lista-pagesave');
+  if (!lista) return;
+  if (!pagesat.length) { lista.innerHTML = '<li class="bosh">Nuk ka pagesa.</li>'; return; }
+  lista.innerHTML = pagesat.slice().reverse().map(function (p) {
+    return '<li><span class="kryesor">' + (p.lloji === 'MOSPARAQITJE' ? 'Tarife mosparaqitjeje' : 'Rezervim / qendrim') + '</span> ' + tekstiGjendjes(p.statusi) + '<span class="dyte">' + euro(p.shuma || 0) + ' · ' + pastro(p.metoda || '') + '</span></li>';
+  }).join('');
 }
 
 function mbivendosenOrari(fillimi, mbarimi, fillimiTjeter, mbarimiTjeter) {
@@ -391,13 +420,16 @@ async function hapVendinPerShoferin(vendiId) {
     html += '<p class="bosh">Tarifa e këtij parkingu nuk u ngarkua. Provo përsëri më vonë.</p>';
   }
 
+  if (html.indexOf('id="forma-rezervo-vendin"') >= 0) {
+    html = html.replace('<h3>Rezervo', '<label class="fusha">Automjeti<select name="automjetiId">' + automjetet.map(function (a) { return '<option value="' + a.id + '"' + (automjetiIm && automjetiIm.id === a.id ? ' selected' : '') + '>' + pastro(a.targa) + '</option>'; }).join('') + '</select></label><h3>Rezervo');
+  }
   hapPanelin('vendi', 'Vendi ' + v.numri, html);
 
   if (merr('forma-rezervo-vendin')) {
     const forma = merr('forma-rezervo-vendin');
     const disponueshmeria = merr('rezervimi-disponueshmeria');
     const cmimi = merr('rezervimi-cmimi');
-    function perditesoParapamjen() {
+    async function perditesoParapamjen() {
       const gjendja = kontrolloIntervalinERezervimit(
         forma.elements.dataRezervimit.value,
         forma.elements.oraFillimit.value,
@@ -408,6 +440,16 @@ async function hapVendinPerShoferin(vendiId) {
       disponueshmeria.textContent = gjendja.mesazhi;
       cmimi.textContent = gjendja.cmimi === null ? '' : 'Çmimi i rezervimit: ' + euro(gjendja.cmimi);
       cmimi.classList.toggle('fshehur', gjendja.cmimi === null);
+      if (gjendja.iLire) {
+        try {
+          const backend = await thirr('POST', '/rezervimet/cmimi', { vendiId: vendiId, automjetiId: automjetiIm && automjetiIm.id, dataRezervimit: forma.elements.dataRezervimit.value, oraFillimit: forma.elements.oraFillimit.value, oraMbarimit: forma.elements.oraMbarimit.value });
+          cmimi.textContent = 'Cmimi i rezervimit: ' + euro(backend.cmimi);
+          forma.dataset.cmimi = backend.cmimi;
+        } catch (err) {
+          disponueshmeria.textContent = err.message;
+          cmimi.classList.add('fshehur');
+        }
+      }
       return gjendja;
     }
     forma.oninput = perditesoParapamjen;
@@ -464,18 +506,40 @@ async function hapVendinPerShoferin(vendiId) {
       try {
         const r = await thirr('POST', '/rezervimet', {
           vendiId: vendiId,
+          automjetiId: Number(f.elements.automjetiId.value),
           dataRezervimit: f.dataRezervimit.value,
           oraFillimit: f.oraFillimit.value,
           oraMbarimit: f.oraMbarimit.value,
         });
         mesazh('Vendi ' + v.numri + ' u rezervua për ' + r.oraFillimit + '–' + r.oraMbarimit + '. Çmimi: ' + euro(intervali.cmimi));
         await rifresko();
-        hapQR(r.id);
+        hapPagesenERezervimit(r.id);
       } catch (err) {
         mesazh(err.message, true);
       }
     };
   }
+}
+
+function hapPagesenERezervimit(rezervimiId) {
+  const r = rezervimiSipasId(rezervimiId);
+  if (!r) return;
+  const html = '<p>Automjeti: ' + pastro((automjetiSipasId(r.automjetiId) || {}).targa || '') + '</p>' +
+    '<p class="shuma">Cmimi i rezervimit: ' + euro(r.cmimi || 0) + '</p>' +
+    '<form id="forma-pageses-rezervimit" class="forma-paneli"><label class="fusha">Metoda<select name="metoda"><option value="CASH">Cash</option><option value="KARTELE">Kartele</option></select></label>' +
+    '<label class="fusha fusha-karteles">4 shifrat e fundit<input name="katerShifratEFundit" inputmode="numeric" maxlength="4" placeholder="4242"></label>' +
+    '<button class="buton plote" type="submit">Konfirmo pagesen</button></form>';
+  hapPanelin('pagesa', 'Pagesa e rezervimit', html);
+  merr('forma-pageses-rezervimit').onsubmit = async function (e) {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      const p = await thirr('POST', '/pagesat/rezervim', { rezervimiId: rezervimiId, metoda: f.metoda.value, katerShifratEFundit: f.katerShifratEFundit.value });
+      mesazh(p.statusi === 'NE_PRITJE' ? 'Pagesa cash eshte ne pritje.' : 'Pagesa u krye me sukses.');
+      mbyllPanelin();
+      await rifresko();
+    } catch (err) { mesazh(err.message, true); }
+  };
 }
 
 // paneli me QR-ne e rezervimit; "Skano te sensori" e simulon sensorin qe e lexon
