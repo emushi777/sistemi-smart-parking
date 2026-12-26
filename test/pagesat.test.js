@@ -79,3 +79,20 @@ test('Pagesat: shoferi tjetër nuk mund të paguajë/shohë sesionin; rimbursimi
   assert.strictEqual(s.pagesatService.rimburso(p.id).statusi, 'E_RIMBURSUAR');
   assert.throws(() => s.pagesatService.vendosTarifen(s.demo.parkingu.id, { emertimi: 'X', cmimiPerOre: 10, cmimiDitor: 5, cmimiMujor: 100 }), /≤/);
 });
+
+test('Pagesat: parapagimi lidhet me rezervimin dhe tarife mosparaqitjeje aplikohet nje here', () => {
+  const s = sistemIRi();
+  const shoferi = shoferMeAutomjet(s);
+  const r = s.rezervimetService.krijoRezervimin(shoferi, {
+    dataRezervimit: '2026-12-07', oraFillimit: '09:00', oraMbarimit: '10:00', zonaId: s.demo.zonat[0].id,
+  });
+  const pagesa = s.pagesatService.paguajRezervimin(shoferi, r.id, 'KARTELE', { katerShifratEFundit: '4242' });
+  assert.strictEqual(pagesa.statusi, 'E_KRYER');
+  assert.strictEqual(pagesa.rezervimiId, r.id);
+  s.ora.vendos('2026-12-07T09:16:00');
+  const skaduara = s.rezervimetService.skadoMosparaqitjet();
+  assert.strictEqual(skaduara.length, 1);
+  const pagesaPasSkadimit = s.db.gjejTeGjitha('pagesat').find((p) => p.rezervimiId === r.id);
+  assert.strictEqual(pagesaPasSkadimit.tarifaMosparaqitjes, 1);
+  assert.strictEqual(s.rezervimetService.skadoMosparaqitjet().length, 0);
+});

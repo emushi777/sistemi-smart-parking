@@ -14,12 +14,15 @@ test('Rezervimet: krijimi e rezervon vendin te moduli Vendet', () => {
   assert.strictEqual(s.vendetService.merrVendin(r.vendiId).statusi, 'I_REZERVUAR');
 });
 
-test('Rezervimet: pa automjet të regjistruar nuk lejohet rezervimi; vetëm një automjet për përdorues', () => {
+test('Rezervimet: pa automjet të regjistruar nuk lejohet rezervimi; disa automjete për përdorues', () => {
   const s = sistemIRi();
   const p = s.authService.regjistrohu({ emri: 'Pa', mbiemri: 'Makine', email: 'pa@test.com', fjalekalimi: 'Fjalekalim1' });
   assert.throws(() => rezervo(s, p), /automjet/);
   s.rezervimetService.regjistroAutomjetin(p, { targa: '02-222-BB' });
-  assert.throws(() => s.rezervimetService.regjistroAutomjetin(p, { targa: '02-333-BB' }), /tashmë/);
+  const iDyti = s.rezervimetService.regjistroAutomjetin(p, { targa: '02-333-BB' });
+  assert.strictEqual(iDyti.perdoruesiId, p.id);
+  assert.strictEqual(s.rezervimetService.listoAutomjetetPer(p).length, 2);
+  assert.throws(() => s.rezervimetService.regjistroAutomjetin(p, { targa: '02-222-BB' }), /Automjeti/);
 });
 
 test('Rezervimet: anulimi e liron vendin; shoferi tjetër nuk mund ta anulojë', () => {
@@ -118,4 +121,21 @@ test('Rezervimet: i njëjti vend rezervohet për dy kohë të ndryshme, por jo p
   assert.strictEqual(s.vendetService.merrVendin(r1.vendiId).statusi, 'I_REZERVUAR');
   s.rezervimetService.anuloRezervimin(tjetri, r2.id);
   assert.strictEqual(s.vendetService.merrVendin(r1.vendiId).statusi, 'I_LIRE');
+});
+
+test('Rezervimet: automjeti i zgjedhur lidhet me rezervimin dhe automjeti i huaj refuzohet', () => {
+  const s = sistemIRi();
+  const shoferi = shoferMeAutomjet(s);
+  const iDyti = s.rezervimetService.regjistroAutomjetin(shoferi, { targa: '09-909-ZZ' });
+  const r = rezervo(s, shoferi, { automjetiId: iDyti.id });
+  assert.strictEqual(r.automjetiId, iDyti.id);
+  assert.throws(() => rezervo(s, shoferi, { automjetiId: 9999 }), /llogaris/);
+});
+
+test('Rezervimet: e njejta llogari nuk mund te mbivendose dy automjete', () => {
+  const s = sistemIRi();
+  const shoferi = shoferMeAutomjet(s);
+  const iDyti = s.rezervimetService.regjistroAutomjetin(shoferi, { targa: '08-808-YY' });
+  rezervo(s, shoferi, { automjetiId: iDyti.id, vendiId: s.demo.parkingu ? undefined : undefined });
+  assert.throws(() => rezervo(s, shoferi, { automjetiId: s.rezervimetService.listoAutomjetetPer(shoferi)[0].id }), /tashm/);
 });
